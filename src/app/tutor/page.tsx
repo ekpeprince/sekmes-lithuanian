@@ -1007,7 +1007,7 @@ export default function TutorPage() {
               setIsLiveCallOpen(true);
             }}
             className="btn-tactile bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 active:scale-95 text-slate-950 font-black text-xs px-2.5 sm:px-3 py-1.5 rounded-full flex items-center gap-1.5 transition cursor-pointer shadow-xs shrink-0"
-            title="Live Lithuanian Voice Call with Aistė (Gemini 3.8 Live)"
+            title="Live Lithuanian Voice Call with Aistė"
           >
             <PhoneCall className="w-3.5 h-3.5 stroke-[2.5]" />
             <span className="text-xs tracking-tight">Live Call</span>

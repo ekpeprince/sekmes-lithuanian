@@ -23,28 +23,55 @@ class Pcm16kCaptureProcessor extends AudioWorkletProcessor {
     super();
     this.buffer = [];
     this.targetRate = 16000;
-    this.chunkSamples = 2048; // ~128ms at 16kHz
+    this.chunkSamples = 2048; // 128ms at 16kHz mono 16-bit PCM
+    this.phase = 0;
+    this.prevSample = 0;
+  }
+
+  floatToInt16(sample) {
+    const clamped = Math.max(-1, Math.min(1, sample));
+    return clamped < 0 ? Math.round(clamped * 0x8000) : Math.round(clamped * 0x7fff);
   }
 
   process(inputs) {
     const input = inputs[0];
     if (!input || !input[0] || input[0].length === 0) return true;
 
-    const channelData = input[0];
+    // Downmix to mono if browser delivers multiple channels
+    const channelCount = input.length;
+    const frameCount = input[0].length;
+    let mono = input[0];
+    if (channelCount > 1) {
+      mono = new Float32Array(frameCount);
+      for (let i = 0; i < frameCount; i++) {
+        let sum = 0;
+        for (let c = 0; c < channelCount; c++) {
+          sum += input[c][i] || 0;
+        }
+        mono[i] = sum / channelCount;
+      }
+    }
+
     const ratio = sampleRate / this.targetRate;
 
-    if (Math.abs(ratio - 1) < 0.01) {
-      for (let i = 0; i < channelData.length; i++) {
-        const s = Math.max(-1, Math.min(1, channelData[i]));
-        this.buffer.push(s < 0 ? s * 0x8000 : s * 0x7fff);
+    if (Math.abs(ratio - 1) < 0.001) {
+      for (let i = 0; i < frameCount; i++) {
+        this.buffer.push(this.floatToInt16(mono[i]));
       }
     } else {
-      const outLength = Math.floor(channelData.length / ratio);
-      for (let i = 0; i < outLength; i++) {
-        const srcIdx = Math.min(channelData.length - 1, Math.floor(i * ratio));
-        const s = Math.max(-1, Math.min(1, channelData[srcIdx]));
-        this.buffer.push(s < 0 ? s * 0x8000 : s * 0x7fff);
+      // Phase-continuous linear interpolation with simple pre-averaging when downsampling
+      let pos = this.phase;
+      while (pos < frameCount) {
+        const idx = Math.floor(pos);
+        const frac = pos - idx;
+        const s0 = idx === 0 ? this.prevSample : mono[idx - 1];
+        const s1 = mono[idx];
+        const interp = s0 + (s1 - s0) * frac;
+        this.buffer.push(this.floatToInt16(interp));
+        pos += ratio;
       }
+      this.phase = pos - frameCount;
+      this.prevSample = mono[frameCount - 1];
     }
 
     while (this.buffer.length >= this.chunkSamples) {
@@ -252,6 +279,7 @@ export const AisteLiveCallModal: React.FC<AisteLiveCallModalProps> = ({
             noiseSuppression: true,
             autoGainControl: true,
             channelCount: 1,
+            sampleRate: 16000,
           },
         });
         if (cancelled) {
@@ -363,6 +391,9 @@ export const AisteLiveCallModal: React.FC<AisteLiveCallModalProps> = ({
         // 4. Start 16kHz PCM microphone capture worklet -> stream to Gemini Live
         const captureCtx = new AudioCtx({ sampleRate: 16000 });
         captureCtxRef.current = captureCtx;
+        if (captureCtx.state === 'suspended') {
+          await captureCtx.resume();
+        }
 
         const workletBlob = new Blob([PCM_WORKLET_CODE], { type: 'application/javascript' });
         const workletUrl = URL.createObjectURL(workletBlob);
@@ -371,6 +402,8 @@ export const AisteLiveCallModal: React.FC<AisteLiveCallModalProps> = ({
         await captureCtx.audioWorklet.addModule(workletUrl);
         const micSource = captureCtx.createMediaStreamSource(micStream);
         const workletNode = new AudioWorkletNode(captureCtx, 'pcm-16k-capture');
+        const silentGain = captureCtx.createGain();
+        silentGain.gain.value = 0;
 
         workletNode.port.onmessage = (event: MessageEvent<ArrayBuffer>) => {
           if (cancelled || isMutedRef.current || !sessionRef.current) return;
@@ -388,6 +421,8 @@ export const AisteLiveCallModal: React.FC<AisteLiveCallModalProps> = ({
         };
 
         micSource.connect(workletNode);
+        workletNode.connect(silentGain);
+        silentGain.connect(captureCtx.destination);
 
         // 5. Prompt Aistė to greet the learner warmly in Lithuanian
         session.sendRealtimeInput({
@@ -453,7 +488,7 @@ export const AisteLiveCallModal: React.FC<AisteLiveCallModalProps> = ({
         <div className="w-full flex items-center justify-between text-xs">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 font-bold">
             <Radio className="w-3.5 h-3.5 animate-pulse text-emerald-400" />
-            <span>Gemini 3.8 Live • LT</span>
+            <span>Aistė Live</span>
           </span>
           <span className="font-mono font-bold text-slate-300">
             {status === 'connected' || status === 'speaking' ? `${mins}:${secs}` : '--:--'}

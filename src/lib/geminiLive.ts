@@ -15,6 +15,28 @@ export const AISTE_VOICE_MIME_TYPE = 'audio/pcm;rate=24000';
 export const AISTE_LANGUAGE_CODE = 'lt';
 export const AISTE_PCM_PATH = path.join(process.cwd(), 'public', 'audio', 'aiste_24k.pcm');
 
+export const AISTE_CUSTOM_VOCABULARY: string[] = [
+  'labas',
+  'sveiki',
+  'gerai',
+  'puikiai',
+  'neblogai',
+  'ačiū',
+  'prašau',
+  'atsiprašau',
+  'taip',
+  'ne',
+  'viso gero',
+  'iki',
+  'Aistė',
+  'LabasApp',
+  'Kaunas',
+  'Vilnius',
+  'Lietuva',
+  'kava',
+  'savaitgalis',
+];
+
 let cachedAisteVoiceBase64: string | null = null;
 
 /**
@@ -90,7 +112,10 @@ export function buildAisteLiveConnectConfig(
         },
       },
     },
-    inputAudioTranscription: {},
+    inputAudioTranscription: {
+      languageCodes: [AISTE_LANGUAGE_CODE],
+      customVocabulary: AISTE_CUSTOM_VOCABULARY,
+    },
     outputAudioTranscription: {},
     systemInstruction: {
       parts: [{ text: systemText }],
