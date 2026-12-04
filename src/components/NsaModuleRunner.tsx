@@ -42,7 +42,7 @@ interface NsaModuleRunnerProps {
     passed: boolean;
     xpAwarded: number;
     comboBonusXp: number;
-  }) => void;
+  }) => Promise<void> | void;
 }
 
 interface WritingGradeResult {
@@ -105,6 +105,8 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
   const [comboBonusXp, setComboBonusXp] = useState(0);
   const [finished, setFinished] = useState(false);
   const [finalScoreOverride, setFinalScoreOverride] = useState<number | null>(null);
+  const [isSavingProgress, setIsSavingProgress] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Audio playback state (enforces max 2 plays for listening tasks)
   const [audioPlaysUsed, setAudioPlaysUsed] = useState(0);
@@ -352,7 +354,8 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
     }
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
+    if (isSavingProgress) return;
     if (audioRef.current) {
       audioRef.current.pause();
     }
@@ -374,16 +377,29 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
           : Math.round((correctCount / totalExercises) * 100);
       const passed = score >= node.passThreshold;
       const xpAwarded = (passed ? node.xpReward : 10) + comboBonusXp;
-      setFinished(true);
-      onComplete({
-        moduleId: module.id,
-        nodeId: node.id,
-        nodeType: node.nodeType,
-        score,
-        passed,
-        xpAwarded,
-        comboBonusXp,
-      });
+
+      setIsSavingProgress(true);
+      setSaveError(null);
+      try {
+        await onComplete({
+          moduleId: module.id,
+          nodeId: node.id,
+          nodeType: node.nodeType,
+          score,
+          passed,
+          xpAwarded,
+          comboBonusXp,
+        });
+        setFinished(true);
+      } catch (err) {
+        console.error('[NODE_FINISH_SAVE_ERROR]:', err);
+        setSaveError(
+          (err as Error)?.message ||
+            'Could not save progress to Firestore. Please try again.'
+        );
+      } finally {
+        setIsSavingProgress(false);
+      }
     }
   };
 
@@ -967,7 +983,14 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
 
         {/* Footer Action Bar */}
         {!finished && (
-          <div className="px-4 sm:px-6 py-4 border-t border-slate-100 bg-slate-50/70 flex items-center justify-end gap-2 shrink-0">
+          <div className="px-4 sm:px-6 py-4 border-t border-slate-100 bg-slate-50/70 flex flex-col gap-2 shrink-0">
+            {saveError && (
+              <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>{saveError}</span>
+              </div>
+            )}
+            <div className="flex items-center justify-end gap-2">
             {exercise.type === 'writing' ? (
               !submitted ? (
                 <button
@@ -991,11 +1014,21 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
               ) : (
                 <button
                   type="button"
+                  disabled={isSavingProgress}
                   onClick={handleNext}
-                  className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+                  className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
                 >
-                  <span>Finish Writing Node</span>
-                  <ArrowRight className="w-4 h-4" />
+                  {isSavingProgress ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Saving Progress...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Finish Writing Node</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
                 </button>
               )
             ) : !submitted ? (
@@ -1016,13 +1049,24 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
             ) : (
               <button
                 type="button"
+                disabled={isSavingProgress}
                 onClick={handleNext}
-                className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+                className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
               >
-                <span>{currentIdx + 1 < totalExercises ? 'Continue' : 'Finish Node'}</span>
-                <ArrowRight className="w-4 h-4" />
+                {isSavingProgress ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Saving Progress...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>{currentIdx + 1 < totalExercises ? 'Continue' : 'Finish Node'}</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
               </button>
             )}
+            </div>
           </div>
         )}
       </div>

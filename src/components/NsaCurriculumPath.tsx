@@ -11,6 +11,7 @@ import {
   Check,
   Lock,
   ShieldCheck,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   LABASAPP_CURRICULUM,
@@ -24,7 +25,7 @@ import {
   getNsaModuleById,
 } from '@/data/curriculum-a1-a2';
 import {
-  loadCurriculumProgress,
+  subscribeCurriculumProgress,
   saveNodeProgress,
 } from '@/lib/curriculumProgress';
 import { NsaModuleRunner } from '@/components/NsaModuleRunner';
@@ -45,7 +46,7 @@ const NODE_ICONS: Record<NodeType, React.ComponentType<{ className?: string }>> 
 const WINDING_OFFSETS = [0, -48, -24, 48, 0];
 
 export const NsaCurriculumPath: React.FC = () => {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const { recordVoiceDrill } = useGame();
   const searchParams = useSearchParams();
   const requestedModuleId = searchParams.get('module');
@@ -57,30 +58,36 @@ export const NsaCurriculumPath: React.FC = () => {
     node: CurriculumNode;
   } | null>(null);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [syncToastError, setSyncToastError] = useState<string | null>(null);
 
-  // Load Firestore curriculumProgress for the logged-in user
+  // Wait for Firebase Auth to finish loading, then attach a real-time Firestore `onSnapshot` listener
   useEffect(() => {
-    let mounted = true;
+    if (authLoading) return;
+
     if (!user?.uid) {
       setProgressMap({});
       setIsLoaded(true);
       return;
     }
 
-    loadCurriculumProgress(user.uid)
-      .then((records) => {
-        if (mounted) {
-          setProgressMap(records);
-        }
-      })
-      .finally(() => {
-        if (mounted) setIsLoaded(true);
-      });
+    const unsubscribe = subscribeCurriculumProgress(
+      user.uid,
+      (records) => {
+        setProgressMap(records);
+        setIsLoaded(true);
+        setSyncToastError(null);
+      },
+      (err) => {
+        console.error('[LEARN_TAB_SNAPSHOT_ERROR]:', err);
+        setIsLoaded(true);
+        setSyncToastError('Could not sync curriculum progress from Firestore.');
+      }
+    );
 
     return () => {
-      mounted = false;
+      unsubscribe();
     };
-  }, [user?.uid]);
+  }, [authLoading, user?.uid]);
 
   // Deep-link support (?module=mod-XX from Aistė NŠA Exam Scorecard)
   useEffect(() => {
@@ -145,25 +152,53 @@ export const NsaCurriculumPath: React.FC = () => {
     const node = mod?.nodes.find((n) => n.id === result.nodeId);
     if (!mod || !node) return;
 
-    const updated = await saveNodeProgress({
-      uid: user?.uid || '',
-      moduleId: mod.id,
-      nodeId: node.id,
-      nodeType: node.nodeType,
-      cefr: mod.cefr,
-      score: result.score,
-      nodePassThreshold: node.passThreshold,
-      unitPassThreshold: mod.passThreshold,
-      xpAwarded: result.xpAwarded,
-      existing: progressMap[mod.id],
-    });
+    setSyncToastError(null);
+    try {
+      const updated = await saveNodeProgress({
+        uid: user?.uid || '',
+        moduleId: mod.id,
+        nodeId: node.id,
+        nodeType: node.nodeType,
+        cefr: mod.cefr,
+        score: result.score,
+        nodePassThreshold: node.passThreshold,
+        unitPassThreshold: mod.passThreshold,
+        xpAwarded: result.xpAwarded,
+        existing: progressMap[mod.id],
+      });
 
-    setProgressMap((prev) => ({ ...prev, [mod.id]: updated }));
-    recordVoiceDrill(result.xpAwarded, `nsa_${node.id}`);
+      setProgressMap((prev) => ({ ...prev, [mod.id]: updated }));
+      recordVoiceDrill(result.xpAwarded, `nsa_${node.id}`);
+    } catch (err) {
+      const msg =
+        (err as Error)?.message ||
+        'Could not save your node progress to Firestore.';
+      console.error('[HANDLE_NODE_COMPLETE_ERROR]:', err);
+      setSyncToastError(msg);
+      throw err;
+    }
   };
 
   return (
     <div className="w-full space-y-6">
+      {syncToastError && (
+        <div
+          role="alert"
+          className="rounded-2xl bg-amber-50 border border-amber-300 px-4 py-3 text-xs font-semibold text-amber-950 flex items-center justify-between gap-2 shadow-xs"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+            <span className="truncate">{syncToastError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSyncToastError(null)}
+            className="text-amber-700 hover:text-amber-950 font-bold shrink-0 cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
       {/* Unified Top Segmented Switcher: A1 Bazinė (Units 1–6) | A2 I kat. (Units 7–12) */}
       <div className="sticky top-2 md:top-20 z-20 flex justify-center">
         <div

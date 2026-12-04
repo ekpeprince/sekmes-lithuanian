@@ -9,18 +9,20 @@ rules_version = '2';
 //   Readable by authenticated users; all client writes denied.
 //
 // Subcollection: users/{userId}/curriculumProgress/{moduleId}
-//   Owner-only module checkpoint progress records.
-//   Required fields:
+//   Owner-only module progress & checkpoint records (supports partial merge writes).
+//   Unified schema fields (validated when present):
+//     - completedNodes: list (<= 10 items)
+//     - nodeBestScores: map (<= 10 entries)
+//     - checkpointPassed: bool
+//     - updatedAt: timestamp
+//   Optional legacy / metadata fields (validated when present):
 //     - moduleId: string (1..64 chars, must match document ID)
 //     - cefr: string ('A1' | 'A2')
 //     - bestScore: number (0..100)
 //     - lastScore: number (0..100)
 //     - passed: bool
-//   Optional fields:
 //     - attempts: int (0..100000)
 //     - updatedAtIso: string (<= 64 chars)
-//     - updatedAt: timestamp
-//     - completedNodes: list (<= 10 items)
 //     - checkpointBestScore: number (0..100)
 //     - unlocked: bool
 //
@@ -71,28 +73,23 @@ service cloud.firestore {
 
     // Domain validator for users/{userId}/curriculumProgress/{moduleId}
     function isValidCurriculumProgress(data, moduleId) {
-      return data.keys().hasAll(['moduleId', 'cefr', 'bestScore', 'lastScore', 'passed'])
+      return data.size() > 0
         && data.keys().hasOnly([
+             'completedNodes', 'nodeBestScores', 'checkpointPassed', 'updatedAt',
              'moduleId', 'cefr', 'bestScore', 'lastScore', 'passed',
-             'attempts', 'updatedAtIso', 'updatedAt',
-             'completedNodes', 'checkpointBestScore', 'unlocked'
+             'attempts', 'updatedAtIso', 'checkpointBestScore', 'unlocked'
            ])
-        && data.moduleId is string
-        && data.moduleId.size() > 0
-        && data.moduleId.size() <= 64
-        && data.moduleId == moduleId
-        && data.cefr in ['A1', 'A2']
-        && data.bestScore is number
-        && data.bestScore >= 0
-        && data.bestScore <= 100
-        && data.lastScore is number
-        && data.lastScore >= 0
-        && data.lastScore <= 100
-        && data.passed is bool
+        && (!('completedNodes' in data) || (data.completedNodes is list && data.completedNodes.size() <= 10))
+        && (!('nodeBestScores' in data) || (data.nodeBestScores is map && data.nodeBestScores.size() <= 10))
+        && (!('checkpointPassed' in data) || data.checkpointPassed is bool)
+        && (!('updatedAt' in data) || data.updatedAt is timestamp)
+        && (!('moduleId' in data) || (data.moduleId is string && data.moduleId.size() > 0 && data.moduleId.size() <= 64 && data.moduleId == moduleId))
+        && (!('cefr' in data) || data.cefr in ['A1', 'A2'])
+        && (!('bestScore' in data) || (data.bestScore is number && data.bestScore >= 0 && data.bestScore <= 100))
+        && (!('lastScore' in data) || (data.lastScore is number && data.lastScore >= 0 && data.lastScore <= 100))
+        && (!('passed' in data) || data.passed is bool)
         && (!('attempts' in data) || (data.attempts is int && data.attempts >= 0 && data.attempts <= 100000))
         && (!('updatedAtIso' in data) || (data.updatedAtIso is string && data.updatedAtIso.size() <= 64))
-        && (!('updatedAt' in data) || data.updatedAt is timestamp)
-        && (!('completedNodes' in data) || (data.completedNodes is list && data.completedNodes.size() <= 10))
         && (!('checkpointBestScore' in data) || (data.checkpointBestScore is number && data.checkpointBestScore >= 0 && data.checkpointBestScore <= 100))
         && (!('unlocked' in data) || data.unlocked is bool);
     }

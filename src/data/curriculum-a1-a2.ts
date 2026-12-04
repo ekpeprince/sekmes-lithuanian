@@ -86,6 +86,8 @@ export interface ModuleProgressRecord {
   moduleId: string;
   cefr: CefrLevel;
   completedNodes: string[];
+  nodeBestScores: Record<string, number>;
+  checkpointPassed: boolean;
   checkpointBestScore: number;
   unlocked: boolean;
   bestScore: number;
@@ -2157,7 +2159,9 @@ export function isNsaModuleUnlocked(
   const prevProgress = progressMap[prev.id];
   return Boolean(
     prevProgress &&
-      (prevProgress.passed || prevProgress.checkpointBestScore >= prev.passThreshold)
+      (prevProgress.checkpointPassed === true ||
+        prevProgress.passed === true ||
+        prevProgress.checkpointBestScore >= prev.passThreshold)
   );
 }
 
