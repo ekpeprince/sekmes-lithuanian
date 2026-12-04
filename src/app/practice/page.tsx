@@ -17,6 +17,8 @@ import {
   BookOpen,
   ChevronLeft,
   Coins,
+  FileText,
+  Headphones,
 } from 'lucide-react';
 import { UNITS } from '@/data/curriculum';
 import { useGame } from '@/context/GameContext';
@@ -24,9 +26,18 @@ import { sounds } from '@/lib/audio';
 import { haptics } from '@/lib/haptics';
 import { AudioSpeaker } from '@/components/AudioSpeaker';
 import { SpeakingLab } from '@/components/SpeakingLab';
+import { NsaWritingMock, NsaListeningDrill } from '@/components/PracticeExamDrills';
 import { useActiveTimer } from '@/hooks/useActiveTimer';
 
-type PracticeTab = 'hub' | 'speaking_lab' | 'speed_drill' | 'flashcards' | 'mistakes_bank' | 'lessons';
+type PracticeTab =
+  | 'hub'
+  | 'speaking_lab'
+  | 'speed_drill'
+  | 'flashcards'
+  | 'mistakes_bank'
+  | 'lessons'
+  | 'nsa_writing'
+  | 'nsa_listening';
 
 // High-frequency curated flashcard pairs across A1 Lithuanian
 const VOCABULARY_DECK = [
@@ -54,6 +65,7 @@ export default function PracticePage() {
     refillHearts,
     resolveMistakeById,
     saveSpeedDrillScoreVal,
+    recordVoiceDrill,
   } = useGame();
 
   const [activeTab, setActiveTab] = useState<PracticeTab>('hub');
@@ -362,6 +374,68 @@ export default function PracticePage() {
         {/* ==================================================================== */}
         {activeTab === 'hub' && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {/* NŠA Writing Mock Card */}
+            <button
+              type="button"
+              onClick={() => {
+                sounds.playClick();
+                setActiveTab('nsa_writing');
+              }}
+              className="btn-tactile bg-white border-2 border-slate-200/90 hover:border-emerald-400 rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col justify-between text-left transition-all group cursor-pointer"
+            >
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <span className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100 group-hover:scale-105 transition-transform">
+                    <FileText className="w-6 h-6" />
+                  </span>
+                  <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 py-0.5 rounded-full">
+                    50–80 Words
+                  </span>
+                </div>
+                <h3 className="text-lg font-black text-slate-900 group-hover:text-emerald-600 transition-colors">
+                  NŠA Writing Mock
+                </h3>
+                <p className="text-xs text-slate-500 font-medium mt-1 leading-relaxed">
+                  Practice official A1–A2 emails and messages with live diacritic bar and RAG rubric grading.
+                </p>
+              </div>
+              <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-emerald-600">
+                <span>Start Writing</span>
+                <span className="group-hover:translate-x-1 transition-transform">→</span>
+              </div>
+            </button>
+
+            {/* NŠA Listening Drill (2-Play Exam Rule) */}
+            <button
+              type="button"
+              onClick={() => {
+                sounds.playClick();
+                setActiveTab('nsa_listening');
+              }}
+              className="btn-tactile bg-white border-2 border-slate-200/90 hover:border-amber-400 rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col justify-between text-left transition-all group cursor-pointer"
+            >
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <span className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center border border-amber-100 group-hover:scale-105 transition-transform">
+                    <Headphones className="w-6 h-6" />
+                  </span>
+                  <span className="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200/80 px-2.5 py-0.5 rounded-full">
+                    Max 2 Plays
+                  </span>
+                </div>
+                <h3 className="text-lg font-black text-slate-900 group-hover:text-amber-600 transition-colors">
+                  NŠA Listening Drill
+                </h3>
+                <p className="text-xs text-slate-500 font-medium mt-1 leading-relaxed">
+                  Official NŠA exam audio comprehension strictly enforcing the 2-play limit per attempt.
+                </p>
+              </div>
+              <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-amber-600">
+                <span>Start Listening</span>
+                <span className="group-hover:translate-x-1 transition-transform">→</span>
+              </div>
+            </button>
+
             {/* Card 1: Pronunciation Lab (Microphone Icon) */}
             <button
               type="button"
@@ -551,6 +625,20 @@ export default function PracticePage() {
               </div>
             </button>
           </div>
+        )}
+
+        {/* NŠA WRITING MOCK */}
+        {activeTab === 'nsa_writing' && (
+          <NsaWritingMock
+            onXpEarned={(xp) => recordVoiceDrill(xp, 'nsa_writing_mock')}
+          />
+        )}
+
+        {/* NŠA LISTENING DRILL (STRICT 2-PLAY LIMIT) */}
+        {activeTab === 'nsa_listening' && (
+          <NsaListeningDrill
+            onXpEarned={(xp) => recordVoiceDrill(xp, 'nsa_listening_drill')}
+          />
         )}
 
         {/* TAB 1: 60-SECOND SPEED DRILL */}

@@ -7,7 +7,14 @@ import {
   connectAisteLiveSession,
   createAisteLiveSessionBootstrap,
   getAisteVoiceBase64,
+  type AisteLiveConfigOptions,
 } from '@/lib/geminiLive';
+import { retrieveLithuanianContext } from '@/lib/rag/retrieve-lithuanian-context';
+import {
+  buildAisteNsaExamPrompt,
+  SUBMIT_NSA_EXAM_SCORE_TOOL,
+  type NsaExamLevel,
+} from '@/lib/aiste-exam-simulator';
 
 export const runtime = 'nodejs';
 
@@ -21,6 +28,7 @@ interface LiveTutorRequest {
   customRole?: string;
   learnerMemory?: string;
   systemInstruction?: string;
+  completedModuleIds?: string[];
 }
 
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
@@ -84,13 +92,42 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const options = {
+    const options: AisteLiveConfigOptions = {
       scenario: body.scenario,
       customTopic: body.customTopic,
       customRole: body.customRole,
       learnerMemory: body.learnerMemory,
       systemInstruction: body.systemInstruction,
     };
+
+    // If the user selected NŠA Speaking Exam mode (A1 or A2), inject RAG-grounded
+    // rubric & grammar rules plus the `submit_nsa_exam_score` function tool.
+    if (body.scenario === 'nsa-exam-a1' || body.scenario === 'nsa-exam-a2') {
+      const level: NsaExamLevel = body.scenario === 'nsa-exam-a2' ? 'A2' : 'A1';
+      const [rubricRag, grammarRag] = await Promise.all([
+        retrieveLithuanianContext({
+          query: `NŠA ${level} speaking oral exam rubric 3 parts interview`,
+          category: 'nsa_rubric',
+          topK: 2,
+        }),
+        retrieveLithuanianContext({
+          query: `${level} Lithuanian cases verbs everyday topics`,
+          cefr: level,
+          topK: 3,
+        }),
+      ]);
+
+      const ragContext = [rubricRag.formattedContext, grammarRag.formattedContext]
+        .filter(Boolean)
+        .join('\n\n---\n\n');
+
+      options.systemInstruction = buildAisteNsaExamPrompt(
+        level,
+        ragContext,
+        Array.isArray(body.completedModuleIds) ? body.completedModuleIds : []
+      );
+      options.tools = [{ functionDeclarations: [SUBMIT_NSA_EXAM_SCORE_TOOL] }];
+    }
 
     const hasTurnInput = Boolean(body.message?.trim() || body.audio);
 

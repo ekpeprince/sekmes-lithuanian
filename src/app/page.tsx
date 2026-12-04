@@ -1,12 +1,13 @@
 'use client';
 
-import React from 'react';
+import React, { Suspense } from 'react';
 import Link from 'next/link';
 import { UNITS } from '@/data/curriculum';
 import { UnitCard } from '@/components/tree/UnitCard';
+import { NsaCurriculumPath } from '@/components/NsaCurriculumPath';
 import { useGame } from '@/context/GameContext';
 import { AudioSpeaker } from '@/components/AudioSpeaker';
-import { BookOpen, Sparkles, ArrowRight } from 'lucide-react';
+import { BookOpen, Sparkles, ArrowRight, Target, Clock, Award, Swords } from 'lucide-react';
 import { sounds } from '@/lib/audio';
 
 import { DailyQuestsCard } from '@/components/DailyQuestsCard';
@@ -32,13 +33,23 @@ export default function DashboardPage() {
             {/* Header Row */}
             <div className="flex items-center justify-between">
               <div className="flex items-center min-w-0">
-                <span className="text-xs shrink-0 mr-1.5">🎯</span>
+                <Target className="w-3.5 h-3.5 text-emerald-600 shrink-0 mr-1.5" />
                 <span className="text-xs font-black text-slate-800 shrink-0">Daily Goal</span>
-                <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full ml-1.5 shrink-0">
-                  {isGoalMet ? 'Goal Met! 🎉' : `⏱️ ${activeMinutesToday}m today`}
+                <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full ml-1.5 shrink-0 inline-flex items-center gap-1">
+                  {isGoalMet ? (
+                    <>
+                      <Award className="w-3 h-3 text-emerald-600" />
+                      <span>Goal Met</span>
+                    </>
+                  ) : (
+                    <>
+                      <Clock className="w-3 h-3 text-slate-500" />
+                      <span>{activeMinutesToday}m today</span>
+                    </>
+                  )}
                 </span>
               </div>
-              <span className="text-xs font-black text-amber-600 shrink-0">
+              <span className="text-xs font-black text-amber-600 shrink-0 tabular-nums">
                 {dailyXp} / {dailyXpTarget} XP
               </span>
             </div>
@@ -52,6 +63,11 @@ export default function DashboardPage() {
             </div>
           </div>
 
+          {/* 12-Module NŠA A1–A2 Official Curriculum Path with A1 / A2 Filter */}
+          <Suspense fallback={null}>
+            <NsaCurriculumPath />
+          </Suspense>
+
           {UNITS.map((unit) => (
             <UnitCard
               key={unit.id}
@@ -63,7 +79,9 @@ export default function DashboardPage() {
 
           {/* End of Current Course Milestone */}
           <div className="w-full rounded-3xl border-2 border-dashed border-emerald-300 bg-emerald-50/50 p-6 text-center mt-4">
-            <span className="text-3xl">🎉</span>
+            <div className="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
+              <Award className="w-6 h-6" />
+            </div>
             <h4 className="text-lg font-black text-slate-800 mt-2">
               Sveikiname! More Lessons Coming Soon!
             </h4>
@@ -86,13 +104,23 @@ export default function DashboardPage() {
           <div className="bg-white border border-slate-200/90 rounded-2xl p-3 shadow-xs mb-3.5">
             <div className="flex items-center justify-between">
               <div className="flex items-center min-w-0">
-                <span className="text-xs shrink-0 mr-1.5">🎯</span>
+                <Target className="w-3.5 h-3.5 text-emerald-600 shrink-0 mr-1.5" />
                 <span className="text-xs font-black text-slate-800 shrink-0">Daily Goal</span>
-                <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full ml-1.5 shrink-0">
-                  {isGoalMet ? 'Goal Met! 🎉' : `⏱️ ${activeMinutesToday}m today`}
+                <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full ml-1.5 shrink-0 inline-flex items-center gap-1">
+                  {isGoalMet ? (
+                    <>
+                      <Award className="w-3 h-3 text-emerald-600" />
+                      <span>Goal Met</span>
+                    </>
+                  ) : (
+                    <>
+                      <Clock className="w-3 h-3 text-slate-500" />
+                      <span>{activeMinutesToday}m today</span>
+                    </>
+                  )}
                 </span>
               </div>
-              <span className="text-xs font-black text-amber-600 shrink-0">
+              <span className="text-xs font-black text-amber-600 shrink-0 tabular-nums">
                 {dailyXp} / {dailyXpTarget} XP
               </span>
             </div>
@@ -111,8 +139,8 @@ export default function DashboardPage() {
           {/* Multiplayer Duel Card */}
           <div className="rounded-2xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/40 p-4 shadow-xs flex flex-col gap-3 text-slate-800 dark:text-slate-200">
             <div className="flex items-center gap-2.5 min-w-0">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 dark:bg-amber-900/60 border border-amber-300/60 text-xl">
-                ⚔️
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 dark:bg-amber-900/60 border border-amber-300/60 text-amber-700">
+                <Swords className="w-4 h-4" />
               </span>
               <div className="min-w-0">
                 <h4 className="text-sm font-black text-slate-900 dark:text-slate-100 leading-tight truncate">
@@ -130,7 +158,7 @@ export default function DashboardPage() {
               href="/battle"
               className="btn-tactile btn-tactile-amber w-full py-2.5 rounded-xl font-black text-xs uppercase tracking-wider text-center shadow-xs"
             >
-              Battle Now ⚔️
+              <span>Battle Now</span>
             </Link>
           </div>
 

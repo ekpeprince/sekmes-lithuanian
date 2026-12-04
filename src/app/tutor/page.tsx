@@ -28,11 +28,20 @@ import {
   PhoneCall,
   MoreHorizontal,
   ChevronDown,
+  GraduationCap,
+  Award,
 } from 'lucide-react';
 import { sounds } from '@/lib/audio';
 import { AisteLiveCallModal } from '@/components/AisteLiveCallModal';
+import { NsaExamScorecard } from '@/components/NsaExamScorecard';
 import { useGame } from '@/context/GameContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { useActiveTimer } from '@/hooks/useActiveTimer';
+import { loadCurriculumProgress } from '@/lib/curriculumProgress';
+import {
+  saveNsaExamAttempt,
+  type NsaExamScorePayload,
+} from '@/lib/aiste-exam-simulator';
 import {
   getTutorMemory,
   saveTutorMemory,
@@ -60,7 +69,15 @@ import {
 
 import { FREE_CHAT_SCENARIO } from '@/data/scenarios';
 
-type ScenarioType = 'free-chat' | 'cafe' | 'market' | 'directions' | 'free' | 'custom';
+type ScenarioType =
+  | 'free-chat'
+  | 'nsa-exam-a1'
+  | 'nsa-exam-a2'
+  | 'cafe'
+  | 'market'
+  | 'directions'
+  | 'free'
+  | 'custom';
 
 interface Message {
   id: string;
@@ -69,6 +86,7 @@ interface Message {
   textEn?: string;
   tip?: string;
   timestamp: string;
+  examScore?: NsaExamScorePayload;
 }
 
 interface Suggestion {
@@ -174,8 +192,46 @@ const SCENARIOS = [
     promptSystem: FREE_CHAT_SCENARIO.promptSystem,
     initialSuggestions: [
       { lt: 'Kaip sekasi?', en: 'How are you?' },
-      { lt: 'Papasakok apie Lietuvą 🇱🇹', en: 'Tell me about Lithuania' },
+      { lt: 'Papasakok apie Lietuvą', en: 'Tell me about Lithuania' },
       { lt: 'Išmokyk mane naują žodį', en: 'Teach me a new word' },
+    ],
+  },
+  {
+    id: 'nsa-exam-a1' as ScenarioType,
+    title: 'NŠA Exam • A1',
+    name: 'NŠA Exam • A1',
+    lithuanianName: 'Bazinė kategorija',
+    subtitle: 'Bazinė kategorija • 10 min',
+    icon: GraduationCap,
+    color: 'from-emerald-600 to-teal-700',
+    greeting:
+      'Laba diena! Aš esu egzaminuotoja Aistė. Šiandien laikysime A1 bazinės kategorijos kalbėjimo egzaminą. Paspauskite „Live“, kad pradėtume pokalbį balsu.',
+    greetingEn:
+      'Good day! I am examiner Aistė. Tap Live to begin your 10-minute A1 oral exam simulation in standard Lithuanian.',
+    tip: '3 parts: Prisistatymas (2–3 min), Pokalbis apie kasdienybę (4–5 min), Praktinė situacija (4–5 min).',
+    initialSuggestions: [
+      { lt: 'Laba diena! Aš pasiruošęs pradėti egzaminą.', en: 'Good day! I am ready to start the exam.' },
+      { lt: 'Mano vardas... Aš gyvenu Vilniuje.', en: 'My name is... I live in Vilnius.' },
+      { lt: 'Baigkime egzaminą ir įvertinkite mane.', en: 'Let us finish the exam and evaluate me.' },
+    ],
+  },
+  {
+    id: 'nsa-exam-a2' as ScenarioType,
+    title: 'NŠA Exam • A2',
+    name: 'NŠA Exam • A2',
+    lithuanianName: 'I kategorija',
+    subtitle: 'I kategorija • 12–14 min',
+    icon: Award,
+    color: 'from-slate-800 to-emerald-800',
+    greeting:
+      'Laba diena! Aš esu egzaminuotoja Aistė. Šiandien laikysime A2 pirmosios kategorijos kalbėjimo egzaminą. Paspauskite „Live“, kad pradėtume interviu lietuvių kalba.',
+    greetingEn:
+      'Good day! I am examiner Aistė. Tap Live to start your 12–14 minute A2 oral exam simulation in standard Lithuanian.',
+    tip: 'Use past (Būtasis kartinis) and future (Būsimasis) tenses, connectors (nes, todėl, bet), and polite Jūs register.',
+    initialSuggestions: [
+      { lt: 'Laba diena! Esu pasiruošęs A2 kalbėjimo egzaminui.', en: 'Good day! I am ready for the A2 speaking exam.' },
+      { lt: 'Praeitą savaitgalį lankiausi Kaune su draugais.', en: 'Last weekend I visited Kaunas with friends.' },
+      { lt: 'Baigkime egzaminą ir pateikite įvertinimą.', en: 'Let us finish the exam and provide the evaluation.' },
     ],
   },
   {
@@ -305,6 +361,45 @@ function formatSessionDate(timestamp: number): string {
 
 export default function TutorPage() {
   const { recordVoiceDrill } = useGame();
+  const { user } = useAuth();
+  const [completedModuleIds, setCompletedModuleIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!user?.uid) {
+      setCompletedModuleIds([]);
+      return;
+    }
+    let mounted = true;
+    loadCurriculumProgress(user.uid).then((records) => {
+      if (!mounted) return;
+      const passedIds = Object.values(records)
+        .filter((r) => r.passed)
+        .map((r) => r.moduleId);
+      setCompletedModuleIds(passedIds);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [user?.uid]);
+
+  const handleExamScoreSubmitted = (score: NsaExamScorePayload) => {
+    if (user?.uid) {
+      void saveNsaExamAttempt(user.uid, score);
+    }
+    const scorecardMsg: Message = {
+      id: createMessageId('nsa-scorecard'),
+      role: 'assistant',
+      textLt: score.passed
+        ? `Sveikiname! Jūs išlaikėte NŠA ${score.targetLevel} kalbėjimo egzaminą (${score.overallScore}%).`
+        : `Ačiū už pokalbį! Jūsų NŠA ${score.targetLevel} rezultatas — ${score.overallScore}%. Peržiūrėkite rekomendacijas žemiau.`,
+      textEn: `NŠA ${score.targetLevel} Oral Exam Evaluation completed.`,
+      timestamp: getCurrentTimestamp(),
+      examScore: score,
+    };
+    setMessages((prev) => [...prev, scorecardMsg]);
+    recordVoiceDrill(score.passed ? 50 : 20, `nsa_speaking_${score.targetLevel.toLowerCase()}`);
+    setIsLiveCallOpen(false);
+  };
   useActiveTimer(true);
   const [scenario, setScenario] = useState<ScenarioType>('free-chat');
   const [messages, setMessages] = useState<Message[]>(() => [
@@ -1295,6 +1390,34 @@ export default function TutorPage() {
 
       {/* 2. Main Chat Messages Flow */}
       <div className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-4 py-3 space-y-3.5 scroll-smooth">
+        {(scenario === 'nsa-exam-a1' || scenario === 'nsa-exam-a2') && (
+          <div className="rounded-2xl bg-emerald-50/70 border border-emerald-200/80 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                <GraduationCap className="w-4.5 h-4.5" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-slate-900">
+                  {scenario === 'nsa-exam-a2'
+                    ? 'NŠA Exam • A2 (I kategorija • 12–14 min)'
+                    : 'NŠA Exam • A1 (Bazinė kategorija • 10 min)'}
+                </div>
+                <p className="text-[11px] text-slate-600 truncate">
+                  100% standard Lithuanian oral interview • 3 parts • Live rubric scorecard
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsLiveCallOpen(true)}
+              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0"
+            >
+              <PhoneCall className="w-3.5 h-3.5" />
+              <span>Start Live Exam</span>
+            </button>
+          </div>
+        )}
+
         {messages.map((msg) => {
           const isAssistant = msg.role === 'assistant';
           const isPlayingThis = audioPlayingId === msg.id;
@@ -1320,8 +1443,10 @@ export default function TutorPage() {
                 </div>
               )}
 
-              {/* Speech Bubble */}
-              {isAssistant ? (
+              {/* Speech Bubble or NŠA Exam Scorecard */}
+              {msg.examScore ? (
+                <NsaExamScorecard score={msg.examScore} />
+              ) : isAssistant ? (
                 <div className="w-full flex flex-col items-start">
                   <div className="bg-white border-2 border-slate-100 rounded-2xl rounded-tl-sm p-4 shadow-xs relative max-w-[88%] text-slate-800">
                     {/* Top: Full-width Lithuanian dialogue */}
@@ -2098,7 +2223,9 @@ export default function TutorPage() {
         customTopic={customTopic}
         customRole={customRole}
         learnerMemory={formatTutorMemoryPrompt(memory)}
+        completedModuleIds={completedModuleIds}
         onTurnCommitted={handleLiveTurnCommitted}
+        onExamScoreSubmitted={handleExamScoreSubmitted}
       />
     </div>
   );

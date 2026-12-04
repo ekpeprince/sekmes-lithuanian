@@ -8,6 +8,7 @@ import {
   type LiveConnectConfig,
   type LiveServerMessage,
   type Session,
+  type ToolListUnion,
 } from '@google/genai';
 
 export const GEMINI_LIVE_MODEL = 'gemini-3.8-live';
@@ -58,6 +59,7 @@ export interface AisteLiveConfigOptions {
   customRole?: string;
   learnerMemory?: string;
   temperature?: number;
+  tools?: ToolListUnion;
 }
 
 export function buildAisteSystemInstruction(options: AisteLiveConfigOptions = {}): string {
@@ -103,6 +105,7 @@ export function buildAisteLiveConnectConfig(
   return {
     responseModalities: [Modality.AUDIO],
     ...(options.temperature !== undefined ? { temperature: options.temperature } : {}),
+    ...(options.tools && options.tools.length > 0 ? { tools: options.tools } : {}),
     speechConfig: {
       languageCode: AISTE_LANGUAGE_CODE,
       voiceConfig: {

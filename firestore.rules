@@ -1,6 +1,52 @@
 rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (Added Collections)
+// ===============================================================
+//
+// Collection: curriculum_knowledge/{chunkId}
+//   Server-seeded Lithuanian NŠA A1–A2 RAG corpus (Admin SDK only for writes).
+//   Readable by authenticated users; all client writes denied.
+//
+// Subcollection: users/{userId}/curriculumProgress/{moduleId}
+//   Owner-only module checkpoint progress records.
+//   Required fields:
+//     - moduleId: string (1..64 chars, must match document ID)
+//     - cefr: string ('A1' | 'A2')
+//     - bestScore: number (0..100)
+//     - lastScore: number (0..100)
+//     - passed: bool
+//   Optional fields:
+//     - attempts: int (0..100000)
+//     - updatedAtIso: string (<= 64 chars)
+//     - updatedAt: timestamp
+//
+// Subcollection: users/{userId}/examAttempts/{attemptId}
+//   Owner-only append-only NŠA Speaking Exam attempts (immutable once created).
+//   Required fields:
+//     - targetLevel: string ('A1' | 'A2')
+//     - overallScore: number (0..100)
+//     - passed: bool
+//   Optional fields:
+//     - breakdown: map (keys only: pronunciation, grammarAndCases, vocabulary, taskCompletion)
+//     - strengths: list (<= 10 items)
+//     - corrections: list (<= 10 items)
+//     - recommendedModuleId: string (1..64 chars)
+//     - createdAtIso: string (<= 64 chars)
+//     - createdAt: timestamp
+// ===============================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // Helper functions for authentication & ownership
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
 
     // Helper functions for validation
     function isValidTier(tier) {
@@ -20,14 +66,84 @@ service cloud.firestore {
         && data.size() <= 15;
     }
 
+    // Domain validator for users/{userId}/curriculumProgress/{moduleId}
+    function isValidCurriculumProgress(data, moduleId) {
+      return data.keys().hasAll(['moduleId', 'cefr', 'bestScore', 'lastScore', 'passed'])
+        && data.keys().hasOnly([
+             'moduleId', 'cefr', 'bestScore', 'lastScore', 'passed',
+             'attempts', 'updatedAtIso', 'updatedAt'
+           ])
+        && data.moduleId is string
+        && data.moduleId.size() > 0
+        && data.moduleId.size() <= 64
+        && data.moduleId == moduleId
+        && data.cefr in ['A1', 'A2']
+        && data.bestScore is number
+        && data.bestScore >= 0
+        && data.bestScore <= 100
+        && data.lastScore is number
+        && data.lastScore >= 0
+        && data.lastScore <= 100
+        && data.passed is bool
+        && (!('attempts' in data) || (data.attempts is int && data.attempts >= 0 && data.attempts <= 100000))
+        && (!('updatedAtIso' in data) || (data.updatedAtIso is string && data.updatedAtIso.size() <= 64))
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    // Domain validator for users/{userId}/examAttempts/{attemptId}
+    function isValidExamAttempt(data) {
+      return data.keys().hasAll(['targetLevel', 'overallScore', 'passed'])
+        && data.keys().hasOnly([
+             'targetLevel', 'overallScore', 'passed', 'breakdown',
+             'strengths', 'corrections', 'recommendedModuleId',
+             'createdAtIso', 'createdAt'
+           ])
+        && data.targetLevel in ['A1', 'A2']
+        && data.overallScore is number
+        && data.overallScore >= 0
+        && data.overallScore <= 100
+        && data.passed is bool
+        && (!('breakdown' in data) || (
+             data.breakdown is map
+             && data.breakdown.keys().hasOnly(['pronunciation', 'grammarAndCases', 'vocabulary', 'taskCompletion'])
+             && data.breakdown.size() <= 4
+           ))
+        && (!('strengths' in data) || (data.strengths is list && data.strengths.size() <= 10))
+        && (!('corrections' in data) || (data.corrections is list && data.corrections.size() <= 10))
+        && (!('recommendedModuleId' in data) || (
+             data.recommendedModuleId is string
+             && data.recommendedModuleId.size() > 0
+             && data.recommendedModuleId.size() <= 64
+           ))
+        && (!('createdAtIso' in data) || (data.createdAtIso is string && data.createdAtIso.size() <= 64))
+        && (!('createdAt' in data) || data.createdAt is timestamp);
+    }
+
     // 1. User Profiles & Progress
     match /users/{userId} {
       allow read: if true;
       allow write: if request.auth != null && request.auth.uid == userId;
 
-      // Subcollections under user (e.g. mistakes, history, token_claims)
-      match /{allSubcollections=**} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+      // NŠA A1–A2 Curriculum Module Progress (strictly owner-only with schema validation)
+      match /curriculumProgress/{moduleId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidCurriculumProgress(request.resource.data, moduleId);
+        allow update: if isOwner(userId) && isValidCurriculumProgress(request.resource.data, moduleId);
+        allow delete: if isOwner(userId);
+      }
+
+      // NŠA Speaking Exam Attempts (strictly owner-only read & validated create; immutable)
+      match /examAttempts/{attemptId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidExamAttempt(request.resource.data);
+        allow update, delete: if false;
+      }
+
+      // Other subcollections under user (e.g. mistakes, history, token_claims)
+      // Explicitly excludes curriculumProgress and examAttempts so this wildcard cannot bypass their rules.
+      match /{subcollection}/{docId=**} {
+        allow read, write: if isOwner(userId)
+                         && !(subcollection in ['curriculumProgress', 'examAttempts']);
       }
     }
 
@@ -83,6 +199,12 @@ service cloud.firestore {
       allow create: if request.auth != null
                     && request.resource.data.uid == request.auth.uid;
       allow update, delete: if false;
+    }
+
+    // 8. NŠA Lithuanian RAG Knowledge Base (seeded & queried server-side via Firebase Admin SDK)
+    match /curriculum_knowledge/{chunkId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
     }
 
     // Default deny all other paths

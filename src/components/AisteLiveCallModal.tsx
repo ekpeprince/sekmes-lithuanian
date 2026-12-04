@@ -4,6 +4,10 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { GoogleGenAI, type LiveConnectConfig, type LiveServerMessage, type Session } from '@google/genai';
 import { Mic, MicOff, PhoneOff, AlertCircle } from 'lucide-react';
+import {
+  normalizeNsaExamScore,
+  type NsaExamScorePayload,
+} from '@/lib/aiste-exam-simulator';
 
 export interface AisteLiveCallModalProps {
   isOpen: boolean;
@@ -13,7 +17,9 @@ export interface AisteLiveCallModalProps {
   customTopic?: string;
   customRole?: string;
   learnerMemory?: string;
+  completedModuleIds?: string[];
   onTurnCommitted?: (turn: { userText?: string; assistantText?: string }) => void;
+  onExamScoreSubmitted?: (score: NsaExamScorePayload) => void;
 }
 
 type CallStatus = 'connecting' | 'connected' | 'speaking' | 'error' | 'closed';
@@ -124,7 +130,9 @@ export const AisteLiveCallModal: React.FC<AisteLiveCallModalProps> = ({
   customTopic,
   customRole,
   learnerMemory,
+  completedModuleIds,
   onTurnCommitted,
+  onExamScoreSubmitted,
 }) => {
   const [status, setStatus] = useState<CallStatus>('connecting');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -145,10 +153,15 @@ export const AisteLiveCallModal: React.FC<AisteLiveCallModalProps> = ({
   const pendingUserTranscriptRef = useRef('');
   const pendingAisteTranscriptRef = useRef('');
   const onTurnCommittedRef = useRef(onTurnCommitted);
+  const onExamScoreSubmittedRef = useRef(onExamScoreSubmitted);
 
   useEffect(() => {
     onTurnCommittedRef.current = onTurnCommitted;
   }, [onTurnCommitted]);
+
+  useEffect(() => {
+    onExamScoreSubmittedRef.current = onExamScoreSubmitted;
+  }, [onExamScoreSubmitted]);
 
   const stopAllPlayback = useCallback(() => {
     activeSourcesRef.current.forEach((src) => {
@@ -305,6 +318,7 @@ export const AisteLiveCallModal: React.FC<AisteLiveCallModalProps> = ({
             customTopic,
             customRole,
             learnerMemory,
+            completedModuleIds,
           }),
         });
 
@@ -338,6 +352,40 @@ export const AisteLiveCallModal: React.FC<AisteLiveCallModalProps> = ({
             },
             onmessage: (msg: LiveServerMessage) => {
               if (cancelled) return;
+
+              // Handle `submit_nsa_exam_score` tool calls from Aistė NŠA Exam Simulator
+              const functionCalls = msg.toolCall?.functionCalls;
+              if (functionCalls && functionCalls.length > 0) {
+                for (const fc of functionCalls) {
+                  if (fc.name === 'submit_nsa_exam_score') {
+                    const fallbackLevel = scenario === 'nsa-exam-a2' ? 'A2' : 'A1';
+                    const normalized = normalizeNsaExamScore(
+                      (fc.args || {}) as Record<string, unknown>,
+                      fallbackLevel
+                    );
+                    onExamScoreSubmittedRef.current?.(normalized);
+
+                    try {
+                      sessionRef.current?.sendToolResponse({
+                        functionResponses: [
+                          {
+                            id: fc.id,
+                            name: fc.name,
+                            response: {
+                              ok: true,
+                              recorded: true,
+                              passed: normalized.passed,
+                              overallScore: normalized.overallScore,
+                            },
+                          },
+                        ],
+                      });
+                    } catch {
+                      // Session may already be closing
+                    }
+                  }
+                }
+              }
               const content = msg.serverContent;
               if (!content) return;
 
