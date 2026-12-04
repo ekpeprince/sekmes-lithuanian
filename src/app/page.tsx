@@ -2,8 +2,6 @@
 
 import React, { Suspense } from 'react';
 import Link from 'next/link';
-import { UNITS } from '@/data/curriculum';
-import { UnitCard } from '@/components/tree/UnitCard';
 import { NsaCurriculumPath } from '@/components/NsaCurriculumPath';
 import { useGame } from '@/context/GameContext';
 import { AudioSpeaker } from '@/components/AudioSpeaker';
@@ -13,15 +11,11 @@ import { sounds } from '@/lib/audio';
 import { DailyQuestsCard } from '@/components/DailyQuestsCard';
 
 export default function DashboardPage() {
-  const { progress, dailyXp, activeMinutesToday } = useGame();
+  const { dailyXp, activeMinutesToday } = useGame();
 
   const dailyXpTarget = 30;
   const isGoalMet = dailyXp >= dailyXpTarget;
   const dailyXpProgress = Math.min(100, Math.round((dailyXp / dailyXpTarget) * 100));
-
-  // Determine active lesson across the curriculum
-  const allLessons = UNITS.flatMap((u) => u.lessons);
-  const globalActiveLesson = allLessons.find((l) => !progress.completedLessons.includes(l.id)) || allLessons[0];
 
   return (
     <div className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-4 pt-3 sm:pt-6 pb-44 md:pb-12">
@@ -63,19 +57,10 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* 12-Module NŠA A1–A2 Official Curriculum Path with A1 / A2 Filter */}
+          {/* Unified 12-Unit (60-Node) NŠA A1–A2 Winding Tree */}
           <Suspense fallback={null}>
             <NsaCurriculumPath />
           </Suspense>
-
-          {UNITS.map((unit) => (
-            <UnitCard
-              key={unit.id}
-              unit={unit}
-              completedLessons={progress.completedLessons}
-              activeLessonId={globalActiveLesson?.id}
-            />
-          ))}
 
           {/* End of Current Course Milestone */}
           <div className="w-full rounded-3xl border-2 border-dashed border-emerald-300 bg-emerald-50/50 p-6 text-center mt-4">

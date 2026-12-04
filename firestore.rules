@@ -20,6 +20,9 @@ rules_version = '2';
 //     - attempts: int (0..100000)
 //     - updatedAtIso: string (<= 64 chars)
 //     - updatedAt: timestamp
+//     - completedNodes: list (<= 10 items)
+//     - checkpointBestScore: number (0..100)
+//     - unlocked: bool
 //
 // Subcollection: users/{userId}/examAttempts/{attemptId}
 //   Owner-only append-only NŠA Speaking Exam attempts (immutable once created).
@@ -71,7 +74,8 @@ service cloud.firestore {
       return data.keys().hasAll(['moduleId', 'cefr', 'bestScore', 'lastScore', 'passed'])
         && data.keys().hasOnly([
              'moduleId', 'cefr', 'bestScore', 'lastScore', 'passed',
-             'attempts', 'updatedAtIso', 'updatedAt'
+             'attempts', 'updatedAtIso', 'updatedAt',
+             'completedNodes', 'checkpointBestScore', 'unlocked'
            ])
         && data.moduleId is string
         && data.moduleId.size() > 0
@@ -87,7 +91,10 @@ service cloud.firestore {
         && data.passed is bool
         && (!('attempts' in data) || (data.attempts is int && data.attempts >= 0 && data.attempts <= 100000))
         && (!('updatedAtIso' in data) || (data.updatedAtIso is string && data.updatedAtIso.size() <= 64))
-        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+        && (!('updatedAt' in data) || data.updatedAt is timestamp)
+        && (!('completedNodes' in data) || (data.completedNodes is list && data.completedNodes.size() <= 10))
+        && (!('checkpointBestScore' in data) || (data.checkpointBestScore is number && data.checkpointBestScore >= 0 && data.checkpointBestScore <= 100))
+        && (!('unlocked' in data) || data.unlocked is bool);
     }
 
     // Domain validator for users/{userId}/examAttempts/{attemptId}

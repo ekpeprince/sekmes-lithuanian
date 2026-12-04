@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   X,
   CheckCircle2,
@@ -13,9 +13,18 @@ import {
   Loader2,
   AlertTriangle,
   Award,
+  Volume2,
+  Lock,
+  Flame,
+  Headphones,
+  FileText,
+  Crown,
+  Layers,
+  PenLine,
 } from 'lucide-react';
 import {
   NsaModule,
+  CurriculumNode,
   evaluateExerciseAnswer,
 } from '@/data/curriculum-a1-a2';
 import { DiacriticQuickBar } from '@/components/DiacriticQuickBar';
@@ -23,35 +32,110 @@ import { sounds } from '@/lib/audio';
 
 interface NsaModuleRunnerProps {
   module: NsaModule;
+  node: CurriculumNode;
   onClose: () => void;
-  onComplete: (result: { moduleId: string; score: number; passed: boolean }) => void;
+  onComplete: (result: {
+    moduleId: string;
+    nodeId: string;
+    nodeType: CurriculumNode['nodeType'];
+    score: number;
+    passed: boolean;
+    xpAwarded: number;
+    comboBonusXp: number;
+  }) => void;
 }
+
+interface WritingGradeResult {
+  overallScore: number;
+  passed: boolean;
+  wordCount: number;
+  breakdown: {
+    taskCompletion: number;
+    structure: number;
+    grammarAndCases: number;
+    orthographyAndDiacritics: number;
+  };
+  errors: Array<{
+    original: string;
+    correction: string;
+    type: string;
+    reason: string;
+  }>;
+  correctedLithuanian: string;
+  examinerNote: string;
+}
+
+function deterministicShuffle(items: string[], seedStr: string): string[] {
+  const arr = [...items];
+  let seed = 0;
+  for (let i = 0; i < seedStr.length; i++) {
+    seed = (seed * 31 + seedStr.charCodeAt(i)) >>> 0;
+  }
+  for (let i = arr.length - 1; i > 0; i--) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const j = seed % (i + 1);
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+const NODE_HEADER_ICONS = {
+  vocab: BookOpen,
+  grammar: Layers,
+  comprehension: Headphones,
+  production: PenLine,
+  checkpoint: Crown,
+};
 
 export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
   module,
+  node,
   onClose,
   onComplete,
 }) => {
   const [currentIdx, setCurrentIdx] = useState(0);
   const [selectedOption, setSelectedOption] = useState<string>('');
   const [typedAnswer, setTypedAnswer] = useState<string>('');
+  const [builtWordIndices, setBuiltWordIndices] = useState<number[]>([]);
   const [submitted, setSubmitted] = useState(false);
   const [isCorrect, setIsCorrect] = useState(false);
   const [diacriticMismatch, setDiacriticMismatch] = useState(false);
   const [correctCount, setCorrectCount] = useState(0);
+  const [comboStreak, setComboStreak] = useState(0);
+  const [comboBonusXp, setComboBonusXp] = useState(0);
   const [finished, setFinished] = useState(false);
+  const [finalScoreOverride, setFinalScoreOverride] = useState<number | null>(null);
 
-  // RAG Mistake Explanation state
+  // Audio playback state (enforces max 2 plays for listening tasks)
+  const [audioPlaysUsed, setAudioPlaysUsed] = useState(0);
+  const [isAudioPlaying, setIsAudioPlaying] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  // RAG Grammar Tip state
   const [ragExplanation, setRagExplanation] = useState<string | null>(null);
-  const [ragSources, setRagSources] = useState<string[]>([]);
   const [isLoadingRag, setIsLoadingRag] = useState(false);
 
-  // Optional exam countdown timer (mod-12)
+  // Writing (Node 4 Production) state
+  const [writingText, setWritingText] = useState('');
+  const [isGradingWriting, setIsGradingWriting] = useState(false);
+  const [writingGrade, setWritingGrade] = useState<WritingGradeResult | null>(null);
+  const [writingError, setWritingError] = useState<string | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Optional exam countdown timer (e.g. Unit 6 & Unit 12 checkpoints)
   const [secondsLeft, setSecondsLeft] = useState<number | null>(
-    module.timedMinutes ? module.timedMinutes * 60 : null
+    node.timedMinutes ? node.timedMinutes * 60 : null
   );
 
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    return () => {
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (secondsLeft === null || finished) return;
@@ -65,11 +149,90 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
     return () => clearInterval(id);
   }, [secondsLeft, finished]);
 
-  const exercise = module.exercises[currentIdx];
-  const totalExercises = module.exercises.length;
+  const exercise = node.exercises[currentIdx];
+  const totalExercises = node.exercises.length;
   const progressPct = Math.round(((currentIdx + (submitted ? 1 : 0)) / totalExercises) * 100);
+  const NodeIcon = NODE_HEADER_ICONS[node.nodeType];
+
+  const shuffledWordBank = useMemo(() => {
+    if (!exercise?.wordBank) return [];
+    return deterministicShuffle(exercise.wordBank, exercise.id);
+  }, [exercise]);
+
+  const shuffledOptions = useMemo(() => {
+    if (!exercise?.options) return [];
+    return deterministicShuffle(exercise.options, `${exercise.id}-opts`);
+  }, [exercise]);
+
+  const builtSentence = useMemo(
+    () => builtWordIndices.map((idx) => shuffledWordBank[idx]).join(' '),
+    [builtWordIndices, shuffledWordBank]
+  );
+
+  const maxPlays = exercise?.type === 'listening' ? exercise.maxAudioPlays ?? 2 : null;
+  const canPlayAudio = !isAudioPlaying && (maxPlays === null || audioPlaysUsed < maxPlays);
+
+  const handlePlayAudio = async () => {
+    if (!exercise?.audioTextLt || !canPlayAudio) return;
+    setIsAudioPlaying(true);
+    setAudioPlaysUsed((prev) => prev + 1);
+
+    try {
+      const res = await fetch('/api/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: exercise.audioTextLt }),
+      });
+
+      if (res.ok) {
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        audioRef.current = audio;
+        audio.onended = () => {
+          URL.revokeObjectURL(url);
+          setIsAudioPlaying(false);
+        };
+        audio.onerror = () => {
+          URL.revokeObjectURL(url);
+          setIsAudioPlaying(false);
+        };
+        await audio.play();
+        return;
+      }
+    } catch {
+      // Fallback to browser SpeechSynthesis
+    }
+
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      const utter = new SpeechSynthesisUtterance(exercise.audioTextLt);
+      utter.lang = 'lt-LT';
+      utter.onend = () => setIsAudioPlaying(false);
+      utter.onerror = () => setIsAudioPlaying(false);
+      window.speechSynthesis.speak(utter);
+    } else {
+      setIsAudioPlaying(false);
+    }
+  };
 
   const handleInsertDiacritic = (char: string) => {
+    if (exercise?.type === 'writing') {
+      const el = textareaRef.current;
+      if (!el) {
+        setWritingText((prev) => prev + char);
+        return;
+      }
+      const start = el.selectionStart ?? writingText.length;
+      const end = el.selectionEnd ?? writingText.length;
+      const next = writingText.slice(0, start) + char + writingText.slice(end);
+      setWritingText(next);
+      requestAnimationFrame(() => {
+        el.focus();
+        el.setSelectionRange(start + char.length, start + char.length);
+      });
+      return;
+    }
+
     const el = inputRef.current;
     if (!el) {
       setTypedAnswer((prev) => prev + char);
@@ -88,7 +251,6 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
   const fetchRagExplanation = async (userAnswer: string) => {
     setIsLoadingRag(true);
     setRagExplanation(null);
-    setRagSources([]);
     try {
       const res = await fetch('/api/tutor/explain-mistake', {
         method: 'POST',
@@ -98,7 +260,7 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
           moduleId: module.id,
           grammarTopic: exercise.grammarTopic,
           prompt: `${exercise.promptLt} (${exercise.promptEn})`,
-          sentence: exercise.sentenceWithBlank || undefined,
+          sentence: exercise.sentenceWithBlank || exercise.audioTextLt || undefined,
           userAnswer,
           correctAnswer: exercise.correctAnswer,
         }),
@@ -107,11 +269,10 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
         const data = await res.json();
         if (data.explanation) {
           setRagExplanation(data.explanation);
-          setRagSources(Array.isArray(data.sources) ? data.sources : []);
         }
       }
     } catch {
-      // Fallback to built-in curated explanation
+      // Fallback to curated explanation
     } finally {
       setIsLoadingRag(false);
     }
@@ -119,7 +280,12 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
 
   const handleCheck = () => {
     if (submitted) return;
-    const answer = exercise.type === 'typing' ? typedAnswer : selectedOption;
+    const answer =
+      exercise.type === 'typing'
+        ? typedAnswer
+        : exercise.type === 'sentence_builder'
+        ? builtSentence
+        : selectedOption;
     if (!answer.trim()) return;
 
     const evaluation = evaluateExerciseAnswer(answer, exercise);
@@ -129,28 +295,95 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
 
     if (evaluation.isCorrect) {
       setCorrectCount((prev) => prev + 1);
+      const nextStreak = comboStreak + 1;
+      setComboStreak(nextStreak);
+      if (nextStreak >= 3) {
+        setComboBonusXp((prev) => prev + 5);
+      }
       sounds.playSuccess();
     } else {
+      setComboStreak(0);
       sounds.playError();
       void fetchRagExplanation(answer);
     }
   };
 
+  const handleGradeWriting = async () => {
+    if (!exercise.writingPrompt || !writingText.trim() || isGradingWriting) return;
+    setIsGradingWriting(true);
+    setWritingError(null);
+    setWritingGrade(null);
+
+    try {
+      const res = await fetch('/api/tutor/grade-writing', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          cefr: module.cefr,
+          promptTitle: exercise.writingPrompt.title,
+          promptInstructions: exercise.writingPrompt.instructions,
+          bulletPoints: exercise.writingPrompt.bulletPoints,
+          minWords: exercise.writingPrompt.minWords,
+          maxWords: exercise.writingPrompt.maxWords,
+          submission: writingText,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setWritingError(data.error || 'Could not grade your response.');
+        return;
+      }
+
+      const graded = data as WritingGradeResult;
+      setWritingGrade(graded);
+      setSubmitted(true);
+      setIsCorrect(graded.passed);
+      setFinalScoreOverride(graded.overallScore);
+      if (graded.passed) {
+        setCorrectCount(1);
+        sounds.playSuccess();
+      } else {
+        sounds.playError();
+      }
+    } catch {
+      setWritingError('Network error while grading. Please try again.');
+    } finally {
+      setIsGradingWriting(false);
+    }
+  };
+
   const handleNext = () => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+    }
     if (currentIdx + 1 < totalExercises) {
       setCurrentIdx((prev) => prev + 1);
       setSelectedOption('');
       setTypedAnswer('');
+      setBuiltWordIndices([]);
       setSubmitted(false);
       setIsCorrect(false);
       setDiacriticMismatch(false);
       setRagExplanation(null);
-      setRagSources([]);
+      setAudioPlaysUsed(0);
+      setIsAudioPlaying(false);
     } else {
-      const finalScore = Math.round((correctCount / totalExercises) * 100);
-      const passed = finalScore >= module.passThreshold;
+      const score =
+        finalScoreOverride !== null
+          ? finalScoreOverride
+          : Math.round((correctCount / totalExercises) * 100);
+      const passed = score >= node.passThreshold;
+      const xpAwarded = (passed ? node.xpReward : 10) + comboBonusXp;
       setFinished(true);
-      onComplete({ moduleId: module.id, score: finalScore, passed });
+      onComplete({
+        moduleId: module.id,
+        nodeId: node.id,
+        nodeType: node.nodeType,
+        score,
+        passed,
+        xpAwarded,
+        comboBonusXp,
+      });
     }
   };
 
@@ -158,14 +391,22 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
     setCurrentIdx(0);
     setSelectedOption('');
     setTypedAnswer('');
+    setBuiltWordIndices([]);
     setSubmitted(false);
     setIsCorrect(false);
     setDiacriticMismatch(false);
     setCorrectCount(0);
+    setComboStreak(0);
+    setComboBonusXp(0);
     setFinished(false);
+    setFinalScoreOverride(null);
     setRagExplanation(null);
-    setRagSources([]);
-    setSecondsLeft(module.timedMinutes ? module.timedMinutes * 60 : null);
+    setAudioPlaysUsed(0);
+    setIsAudioPlaying(false);
+    setWritingText('');
+    setWritingGrade(null);
+    setWritingError(null);
+    setSecondsLeft(node.timedMinutes ? node.timedMinutes * 60 : null);
   };
 
   const formatTimer = (secs: number) => {
@@ -174,26 +415,52 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
     return `${m}:${s.toString().padStart(2, '0')}`;
   };
 
-  const finalScore = Math.round((correctCount / totalExercises) * 100);
-  const finalPassed = finalScore >= module.passThreshold;
+  const finalScore =
+    finalScoreOverride !== null
+      ? finalScoreOverride
+      : Math.round((correctCount / totalExercises) * 100);
+  const finalPassed = finalScore >= node.passThreshold;
+  const totalXpEarned = (finalPassed ? node.xpReward : 10) + comboBonusXp;
+
+  const writingWordCount = writingText.trim()
+    ? writingText.trim().split(/\s+/).filter(Boolean).length
+    : 0;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-3 sm:p-4">
       <div className="w-full max-w-xl bg-white border border-slate-200 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         {/* Top Bar */}
         <div className="px-4 sm:px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-                {module.cefr}
-              </span>
-              <span className="text-xs font-semibold text-slate-500 truncate">
-                {module.titleLt}
-              </span>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div
+              className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                node.nodeType === 'checkpoint'
+                  ? 'bg-amber-50 text-amber-600 border border-amber-200'
+                  : 'bg-emerald-50 text-emerald-600 border border-emerald-200/80'
+              }`}
+            >
+              <NodeIcon className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
+                  {module.cefr} • Unit {module.order}
+                </span>
+                <span className="text-xs font-bold text-slate-900 truncate">
+                  {node.titleLt}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 truncate">{node.titleEn}</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            {comboStreak >= 3 && !finished && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 tabular-nums">
+                <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+                {comboStreak}x
+              </span>
+            )}
             {secondsLeft !== null && !finished && (
               <span
                 className={`inline-flex items-center gap-1 text-xs font-bold tabular-nums px-2.5 py-1 rounded-lg border ${
@@ -209,7 +476,7 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close module"
+              aria-label="Close lesson"
               className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
             >
               <X className="w-5 h-5" />
@@ -224,18 +491,20 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
               <span>
                 Task {currentIdx + 1} of {totalExercises}
               </span>
-              <span className="tabular-nums">Pass: {module.passThreshold}%</span>
+              <span className="tabular-nums">Pass: {node.passThreshold}%</span>
             </div>
             <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
               <div
-                className="h-full bg-emerald-600 rounded-full transition-all duration-300"
+                className={`h-full rounded-full transition-all duration-300 ${
+                  node.nodeType === 'checkpoint' ? 'bg-amber-500' : 'bg-emerald-600'
+                }`}
                 style={{ width: `${progressPct}%` }}
               />
             </div>
           </div>
         )}
 
-        {/* Body */}
+        {/* Scrollable Body (pb-8 ensures footer never clips feedback text) */}
         <div className="p-4 sm:p-6 pb-8 overflow-y-auto flex-1">
           {finished ? (
             <div className="py-4 text-center">
@@ -247,19 +516,27 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                 }`}
               >
                 {finalPassed ? (
-                  <Award className="w-7 h-7" />
+                  node.nodeType === 'checkpoint' ? (
+                    <Crown className="w-7 h-7 text-amber-500" />
+                  ) : (
+                    <Award className="w-7 h-7" />
+                  )
                 ) : (
                   <AlertTriangle className="w-7 h-7" />
                 )}
               </div>
 
               <h3 className="text-xl font-bold text-slate-900">
-                {finalPassed ? 'Modulis išlaikytas!' : 'Beveik! Bandykite dar kartą'}
+                {finalPassed
+                  ? node.nodeType === 'checkpoint'
+                    ? 'Skyriaus patikra išlaikyta!'
+                    : 'Užduotis atlikta!'
+                  : 'Beveik! Bandykite dar kartą'}
               </h3>
               <p className="text-sm text-slate-500 mt-1">
                 {finalPassed
-                  ? `You scored ${finalScore}% (${correctCount}/${totalExercises}) and unlocked the next NŠA module.`
-                  : `You scored ${finalScore}% (${correctCount}/${totalExercises}). Reach ${module.passThreshold}% to unlock the next module.`}
+                  ? `You scored ${finalScore}% and unlocked the next step on your path.`
+                  : `You scored ${finalScore}%. Reach ${node.passThreshold}% to unlock the next node.`}
               </p>
 
               <div className="mt-5 grid grid-cols-3 gap-2.5 max-w-sm mx-auto">
@@ -270,15 +547,15 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                   </div>
                 </div>
                 <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3">
-                  <div className="text-[11px] font-semibold text-slate-500">Required</div>
-                  <div className="text-lg font-bold text-slate-900 tabular-nums mt-0.5">
-                    {module.passThreshold}%
+                  <div className="text-[11px] font-semibold text-slate-500">Combo XP</div>
+                  <div className="text-lg font-bold text-amber-600 tabular-nums mt-0.5">
+                    +{comboBonusXp}
                   </div>
                 </div>
                 <div className="rounded-2xl bg-emerald-50 border border-emerald-200/80 p-3">
-                  <div className="text-[11px] font-semibold text-emerald-700">Reward</div>
+                  <div className="text-[11px] font-semibold text-emerald-700">Total XP</div>
                   <div className="text-lg font-bold text-emerald-700 tabular-nums mt-0.5">
-                    +{finalPassed ? module.xpReward : 10} XP
+                    +{totalXpEarned}
                   </div>
                 </div>
               </div>
@@ -297,17 +574,24 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                   onClick={onClose}
                   className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
                 >
-                  <span>Back to Curriculum</span>
+                  <span>Continue Path</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
           ) : (
             <div className="space-y-4">
-              {/* Grammar Tag */}
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">
-                <BookOpen className="w-3 h-3 text-emerald-600" />
-                <span>{exercise.grammarTopic}</span>
+              {/* Grammar Topic Pill */}
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">
+                  <BookOpen className="w-3 h-3 text-emerald-600" />
+                  <span>{exercise.grammarTopic}</span>
+                </div>
+                {node.hideHints && (
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200/80">
+                    Boss Exam • No Hints
+                  </span>
+                )}
               </div>
 
               {/* Prompt */}
@@ -317,6 +601,65 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-500 mt-1">{exercise.promptEn}</p>
               </div>
+
+              {/* Audio Player (Vocab audio_match OR NŠA 2-play listening) */}
+              {(exercise.type === 'audio_match' || exercise.type === 'listening') &&
+                exercise.audioTextLt && (
+                  <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                        <Headphones className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <div className="text-sm font-bold text-slate-900">
+                          {exercise.type === 'listening'
+                            ? 'NŠA Listening Audio'
+                            : 'Listen & Recognize'}
+                        </div>
+                        <div className="text-xs text-slate-500 tabular-nums">
+                          {maxPlays !== null
+                            ? audioPlaysUsed >= maxPlays
+                              ? `Attempt ${maxPlays} of ${maxPlays} (Limit reached)`
+                              : `Attempt ${Math.min(
+                                  audioPlaysUsed + (isAudioPlaying ? 0 : 1),
+                                  maxPlays
+                                )} of ${maxPlays}`
+                            : 'Tap to hear standard Lithuanian pronunciation'}
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handlePlayAudio}
+                      disabled={!canPlayAudio}
+                      className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0"
+                    >
+                      {isAudioPlaying ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Playing...</span>
+                        </>
+                      ) : maxPlays !== null && audioPlaysUsed >= maxPlays ? (
+                        <>
+                          <Lock className="w-3.5 h-3.5" />
+                          <span>2/2 Plays Used</span>
+                        </>
+                      ) : (
+                        <>
+                          <Volume2 className="w-4 h-4" />
+                          <span>
+                            {maxPlays !== null
+                              ? audioPlaysUsed === 0
+                                ? 'Play (1/2)'
+                                : 'Replay (2/2)'
+                              : 'Play Audio'}
+                          </span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
 
               {/* NŠA Reading Comprehension Card */}
               {exercise.readingCard && (
@@ -351,8 +694,107 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                 </div>
               )}
 
-              {/* Typing Exercise with Diacritic Quick-Bar */}
-              {exercise.type === 'typing' ? (
+              {/* NODE 4 PRODUCTION: WRITING TASK */}
+              {exercise.type === 'writing' && exercise.writingPrompt ? (
+                <div className="space-y-3">
+                  <ul className="space-y-1.5 bg-slate-50 border border-slate-200/70 rounded-xl p-3.5">
+                    {exercise.writingPrompt.bulletPoints.map((bp, i) => (
+                      <li key={i} className="text-xs text-slate-700 flex items-start gap-2">
+                        <span className="w-4 h-4 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                          {i + 1}
+                        </span>
+                        <span>{bp}</span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-slate-600 inline-flex items-center gap-1">
+                      <FileText className="w-3.5 h-3.5 text-emerald-600" />
+                      Your response
+                    </span>
+                    <span
+                      className={`font-bold tabular-nums px-2 py-0.5 rounded-md ${
+                        writingWordCount >= exercise.writingPrompt.minWords &&
+                        writingWordCount <= exercise.writingPrompt.maxWords
+                          ? 'bg-emerald-50 text-emerald-700'
+                          : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      {writingWordCount} / {exercise.writingPrompt.minWords}–
+                      {exercise.writingPrompt.maxWords} words
+                    </span>
+                  </div>
+
+                  <textarea
+                    ref={textareaRef}
+                    rows={5}
+                    disabled={submitted || isGradingWriting}
+                    value={writingText}
+                    onChange={(e) => setWritingText(e.target.value)}
+                    placeholder="Rašykite čia bendrine lietuvių kalba..."
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 disabled:bg-slate-50"
+                  />
+
+                  <DiacriticQuickBar
+                    onInsert={handleInsertDiacritic}
+                    disabled={submitted || isGradingWriting}
+                  />
+
+                  {writingError && (
+                    <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-900 flex items-center gap-2">
+                      <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                      <span>{writingError}</span>
+                    </div>
+                  )}
+
+                  {writingGrade && (
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <div className="text-sm font-bold text-slate-900">
+                            {writingGrade.passed ? 'Writing Passed' : 'Keep Practicing'}
+                          </div>
+                          <p className="text-xs text-slate-600">{writingGrade.examinerNote}</p>
+                        </div>
+                        <div className="text-xl font-bold text-slate-900 tabular-nums shrink-0">
+                          {writingGrade.overallScore}/100
+                        </div>
+                      </div>
+
+                      {writingGrade.errors?.length > 0 && (
+                        <div className="space-y-1.5">
+                          {writingGrade.errors.slice(0, 3).map((err, i) => (
+                            <div
+                              key={i}
+                              className="rounded-xl bg-white border border-amber-200/80 p-2.5 text-xs space-y-0.5"
+                            >
+                              <div className="flex flex-wrap items-center gap-1.5 font-semibold">
+                                <span className="line-through text-slate-500">{err.original}</span>
+                                <ArrowRight className="w-3 h-3 text-slate-400" />
+                                <span className="text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded">
+                                  {err.correction}
+                                </span>
+                              </div>
+                              <p className="text-slate-600">{err.reason}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="rounded-xl bg-emerald-50/70 border border-emerald-200/80 p-3 text-xs space-y-1">
+                        <div className="font-bold uppercase tracking-wider text-emerald-700 text-[10px]">
+                          Corrected Bendrinė lietuvių kalba
+                        </div>
+                        <p className="text-slate-900 leading-relaxed">
+                          {writingGrade.correctedLithuanian}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : exercise.type === 'typing' ? (
+                /* TYPING EXERCISE WITH DIACRITIC QUICK-BAR */
                 <div className="space-y-2.5">
                   <input
                     ref={inputRef}
@@ -368,18 +810,61 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                     placeholder="Įrašykite atsakymą bendrine lietuvių kalba..."
                     className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 disabled:bg-slate-50"
                   />
-                  <DiacriticQuickBar
-                    onInsert={handleInsertDiacritic}
-                    disabled={submitted}
-                  />
-                  {exercise.hint && !submitted && (
+                  <DiacriticQuickBar onInsert={handleInsertDiacritic} disabled={submitted} />
+                  {exercise.hint && !node.hideHints && !submitted && (
                     <p className="text-xs text-slate-500">Hint: {exercise.hint}</p>
                   )}
                 </div>
+              ) : exercise.type === 'sentence_builder' ? (
+                /* SENTENCE BUILDER */
+                <div className="space-y-3">
+                  <div className="min-h-[60px] rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/80 p-3 flex flex-wrap gap-1.5 items-center">
+                    {builtWordIndices.length === 0 ? (
+                      <span className="text-xs text-slate-400">
+                        Tap words below to assemble the Lithuanian sentence...
+                      </span>
+                    ) : (
+                      builtWordIndices.map((wordIdx, pos) => (
+                        <button
+                          key={`${wordIdx}-${pos}`}
+                          type="button"
+                          disabled={submitted}
+                          onClick={() =>
+                            setBuiltWordIndices((prev) => prev.filter((_, i) => i !== pos))
+                          }
+                          className="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition cursor-pointer disabled:opacity-75"
+                        >
+                          {shuffledWordBank[wordIdx]}
+                        </button>
+                      ))
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    {shuffledWordBank.map((word, idx) => {
+                      const used = builtWordIndices.includes(idx);
+                      return (
+                        <button
+                          key={`${word}-${idx}`}
+                          type="button"
+                          disabled={submitted || used}
+                          onClick={() => setBuiltWordIndices((prev) => [...prev, idx])}
+                          className={`px-3.5 py-2 rounded-xl border text-sm font-semibold transition cursor-pointer ${
+                            used
+                              ? 'bg-slate-100 border-slate-200 text-slate-300 cursor-default'
+                              : 'bg-white border-slate-200 text-slate-800 hover:border-emerald-500 hover:bg-emerald-50/50'
+                          }`}
+                        >
+                          {word}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               ) : (
-                /* Multiple Choice / Case Match / Reading Options */
+                /* MULTIPLE CHOICE / CASE MATCH / READING / LISTENING / AUDIO MATCH */
                 <div className="space-y-2">
-                  {(exercise.options || []).map((opt) => {
+                  {shuffledOptions.map((opt) => {
                     const isSelected = selectedOption === opt;
                     const isRightOpt = submitted && opt === exercise.correctAnswer;
                     const isWrongSelected = submitted && isSelected && !isCorrect;
@@ -401,16 +886,20 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                         }`}
                       >
                         <span>{opt}</span>
-                        {isRightOpt && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />}
-                        {isWrongSelected && <XCircle className="w-4 h-4 text-amber-600 shrink-0" />}
+                        {isRightOpt && (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        )}
+                        {isWrongSelected && (
+                          <XCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                        )}
                       </button>
                     );
                   })}
                 </div>
               )}
 
-              {/* Feedback Panel */}
-              {submitted && (
+              {/* Feedback Panel (Non-writing exercises) */}
+              {submitted && exercise.type !== 'writing' && (
                 <div
                   className={`rounded-2xl p-4 border space-y-2 ${
                     isCorrect
@@ -418,22 +907,31 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                       : 'bg-amber-50/70 border-amber-200 text-slate-900'
                   }`}
                 >
-                  <div className="flex items-center gap-2 font-bold text-sm">
-                    {isCorrect ? (
-                      <>
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                        <span>Teisingai!</span>
-                      </>
-                    ) : diacriticMismatch ? (
-                      <>
-                        <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                        <span>Patikrinkite diakritinius ženklus (ą, č, ę, ė, į, š, ų, ū, ž)</span>
-                      </>
-                    ) : (
-                      <>
-                        <XCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                        <span>Teisingas atsakymas: {exercise.correctAnswer}</span>
-                      </>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 font-bold text-sm">
+                      {isCorrect ? (
+                        <>
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                          <span>Teisingai!</span>
+                        </>
+                      ) : diacriticMismatch ? (
+                        <>
+                          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                          <span>Patikrinkite diakritinius ženklus (ą, č, ę, ė, į, š, ų, ū, ž)</span>
+                        </>
+                      ) : (
+                        <>
+                          <XCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                          <span>Teisingas atsakymas: {exercise.correctAnswer}</span>
+                        </>
+                      )}
+                    </div>
+
+                    {isCorrect && comboStreak >= 3 && (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-100/80 px-2 py-0.5 rounded-md">
+                        <Flame className="w-3 h-3 text-amber-600 fill-amber-500" />
+                        +5 Combo XP
+                      </span>
                     )}
                   </div>
 
@@ -441,28 +939,22 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                     {exercise.explanation}
                   </p>
 
-                  {/* RAG-Grounded Grammar Explanation on Wrong Answers */}
                   {!isCorrect && (
                     <div className="pt-2 border-t border-amber-200/70">
                       {isLoadingRag ? (
                         <div className="inline-flex items-center gap-1.5 text-xs text-slate-600">
                           <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600" />
-                          <span>Retrieving NŠA grammar rule...</span>
+                          <span>Loading Grammar Tip...</span>
                         </div>
                       ) : ragExplanation ? (
-                        <div className="space-y-1.5">
+                        <div className="space-y-1">
                           <div className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-emerald-700">
                             <Sparkles className="w-3 h-3" />
-                            <span>Aistė&apos;s Note</span>
+                            <span>Grammar Tip</span>
                           </div>
-                          <p className="text-xs text-slate-800 leading-relaxed whitespace-pre-line">
+                          <p className="text-xs text-slate-800 leading-relaxed">
                             {ragExplanation}
                           </p>
-                          {ragSources.length > 0 && (
-                            <p className="text-[10px] text-slate-500">
-                              Sources: {ragSources.join(' • ')}
-                            </p>
-                          )}
                         </div>
                       ) : null}
                     </div>
@@ -475,13 +967,47 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
 
         {/* Footer Action Bar */}
         {!finished && (
-          <div className="px-4 sm:px-6 py-4 border-t border-slate-100 bg-slate-50/60 flex items-center justify-end gap-2 shrink-0">
-            {!submitted ? (
+          <div className="px-4 sm:px-6 py-4 border-t border-slate-100 bg-slate-50/70 flex items-center justify-end gap-2 shrink-0">
+            {exercise.type === 'writing' ? (
+              !submitted ? (
+                <button
+                  type="button"
+                  onClick={handleGradeWriting}
+                  disabled={isGradingWriting || writingWordCount < 5}
+                  className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+                >
+                  {isGradingWriting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Grading with NŠA Rubric...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-4 h-4" />
+                      <span>Submit &amp; Grade</span>
+                    </>
+                  )}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleNext}
+                  className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+                >
+                  <span>Finish Writing Node</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              )
+            ) : !submitted ? (
               <button
                 type="button"
                 onClick={handleCheck}
                 disabled={
-                  exercise.type === 'typing' ? !typedAnswer.trim() : !selectedOption
+                  exercise.type === 'typing'
+                    ? !typedAnswer.trim()
+                    : exercise.type === 'sentence_builder'
+                    ? builtWordIndices.length === 0
+                    : !selectedOption
                 }
                 className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-sm font-semibold transition cursor-pointer"
               >
@@ -493,7 +1019,7 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                 onClick={handleNext}
                 className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
               >
-                <span>{currentIdx + 1 < totalExercises ? 'Continue' : 'Finish Module'}</span>
+                <span>{currentIdx + 1 < totalExercises ? 'Continue' : 'Finish Node'}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             )}

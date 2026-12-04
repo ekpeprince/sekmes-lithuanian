@@ -4,10 +4,11 @@ import {
   getDocs,
   getDocsFromCache,
   setDoc,
+  increment,
   serverTimestamp,
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '@/lib/firebase';
-import type { CefrLevel, ModuleProgressRecord } from '@/data/curriculum-a1-a2';
+import type { CefrLevel, ModuleProgressRecord, NodeType } from '@/data/curriculum-a1-a2';
 
 /**
  * Load all NŠA A1–A2 module progress records from Firestore:
@@ -32,10 +33,32 @@ export async function loadCurriculumProgress(
     finalSnap.forEach((docSnap) => {
       const data = docSnap.data();
       const moduleId = (data.moduleId as string) || docSnap.id;
+      const bestScore = typeof data.bestScore === 'number' ? data.bestScore : 0;
+      const checkpointBestScore =
+        typeof data.checkpointBestScore === 'number'
+          ? data.checkpointBestScore
+          : data.passed
+          ? bestScore
+          : 0;
+      const completedNodes = Array.isArray(data.completedNodes)
+        ? data.completedNodes.filter((n): n is string => typeof n === 'string')
+        : data.passed
+        ? [
+            `${moduleId}-vocab`,
+            `${moduleId}-grammar`,
+            `${moduleId}-comprehension`,
+            `${moduleId}-production`,
+            `${moduleId}-checkpoint`,
+          ]
+        : [];
+
       result[moduleId] = {
         moduleId,
         cefr: (data.cefr as CefrLevel) || 'A1',
-        bestScore: typeof data.bestScore === 'number' ? data.bestScore : 0,
+        completedNodes,
+        checkpointBestScore,
+        unlocked: typeof data.unlocked === 'boolean' ? data.unlocked : true,
+        bestScore,
         lastScore: typeof data.lastScore === 'number' ? data.lastScore : 0,
         passed: Boolean(data.passed),
         attempts: typeof data.attempts === 'number' ? data.attempts : 1,
@@ -51,25 +74,47 @@ export async function loadCurriculumProgress(
 }
 
 /**
- * Persist a module checkpoint attempt to Firestore:
- * `users/{uid}/curriculumProgress/{moduleId}`
+ * Persist a node attempt (vocab, grammar, comprehension, production, or checkpoint)
+ * to `users/{uid}/curriculumProgress/{moduleId}` and immediately increment the user's
+ * real Firestore `xp`, `xpBalance`, and `weeklyXp` fields for live League standings.
  */
-export async function saveModuleProgress(params: {
+export async function saveNodeProgress(params: {
   uid: string;
   moduleId: string;
+  nodeId: string;
+  nodeType: NodeType;
   cefr: CefrLevel;
   score: number;
-  passThreshold: number;
+  nodePassThreshold: number;
+  unitPassThreshold: number;
+  xpAwarded: number;
   existing?: ModuleProgressRecord;
 }): Promise<ModuleProgressRecord> {
+  const prevNodes = params.existing?.completedNodes ?? [];
+  const nodePassed = params.score >= params.nodePassThreshold;
+  const completedNodes =
+    nodePassed && !prevNodes.includes(params.nodeId)
+      ? [...prevNodes, params.nodeId]
+      : prevNodes;
+
+  const isCheckpoint = params.nodeType === 'checkpoint';
+  const checkpointBestScore = isCheckpoint
+    ? Math.max(params.existing?.checkpointBestScore ?? 0, params.score)
+    : params.existing?.checkpointBestScore ?? 0;
+
   const bestScore = Math.max(params.existing?.bestScore ?? 0, params.score);
-  const passed = bestScore >= params.passThreshold;
+  const passed =
+    Boolean(params.existing?.passed) ||
+    checkpointBestScore >= params.unitPassThreshold;
   const attempts = (params.existing?.attempts ?? 0) + 1;
   const updatedAt = new Date().toISOString();
 
   const record: ModuleProgressRecord = {
     moduleId: params.moduleId,
     cefr: params.cefr,
+    completedNodes,
+    checkpointBestScore,
+    unlocked: true,
     bestScore,
     lastScore: params.score,
     passed,
@@ -79,13 +124,15 @@ export async function saveModuleProgress(params: {
 
   if (db && isFirebaseConfigured && params.uid) {
     try {
-      const ref = doc(db, 'users', params.uid, 'curriculumProgress', params.moduleId);
-      // Fire-and-forget safe write with merge so offline persistence never blocks UI
+      const progressRef = doc(db, 'users', params.uid, 'curriculumProgress', params.moduleId);
       void setDoc(
-        ref,
+        progressRef,
         {
           moduleId: record.moduleId,
           cefr: record.cefr,
+          completedNodes: record.completedNodes,
+          checkpointBestScore: record.checkpointBestScore,
+          unlocked: record.unlocked,
           bestScore: record.bestScore,
           lastScore: record.lastScore,
           passed: record.passed,
@@ -95,8 +142,24 @@ export async function saveModuleProgress(params: {
         },
         { merge: true }
       );
+
+      // Increment real Firestore `xp`, `xpBalance`, and `weeklyXp` immediately for League sync
+      if (params.xpAwarded > 0) {
+        const userRef = doc(db, 'users', params.uid);
+        void setDoc(
+          userRef,
+          {
+            uid: params.uid,
+            xp: increment(params.xpAwarded),
+            xpBalance: increment(params.xpAwarded),
+            weeklyXp: increment(params.xpAwarded),
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+      }
     } catch (err) {
-      console.warn('Notice: Could not persist curriculumProgress to Firestore:', err);
+      console.warn('Notice: Could not persist node progress to Firestore:', err);
     }
   }
 
