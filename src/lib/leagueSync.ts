@@ -2,14 +2,36 @@ import {
   doc,
   setDoc,
   getDocs,
+  getDocsFromCache,
   collection,
   query,
   orderBy,
   limit,
   serverTimestamp,
+  Query,
+  DocumentData,
+  QuerySnapshot,
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '@/lib/firebase';
 import { LeagueTier, LEAGUE_TIERS, Competitor } from './league';
+
+async function getDocsWithTimeout(
+  q: Query<DocumentData>,
+  timeoutMs = 5000
+): Promise<QuerySnapshot<DocumentData> | null> {
+  try {
+    return await Promise.race([
+      getDocs(q),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), timeoutMs)),
+    ]);
+  } catch {
+    try {
+      return await getDocsFromCache(q);
+    } catch {
+      return null;
+    }
+  }
+}
 
 const AVATAR_GRADIENTS = [
   'from-emerald-600 to-teal-700',
@@ -124,17 +146,19 @@ export async function fetchRealLeaderboardMembers(
 
   try {
     const usersRef = collection(db, 'users');
-    let snapshot;
-    try {
-      const q = query(usersRef, orderBy('xpBalance', 'desc'), limit(50));
-      snapshot = await getDocs(q);
-    } catch {
-      // Fallback if some legacy docs lack xpBalance index: fetch up to 50 and sort client-side
-      const qFallback = query(usersRef, limit(50));
-      snapshot = await getDocs(qFallback);
+    const orderedQuery = query(usersRef, orderBy('xpBalance', 'desc'), limit(50));
+    let snapshot = await getDocsWithTimeout(orderedQuery, 5000);
+
+    // Fallback if ordered query timed out, failed, or returned empty (e.g. legacy docs without top-level xpBalance)
+    if (!snapshot || snapshot.empty) {
+      const fallbackQuery = query(usersRef, limit(50));
+      const fallbackSnap = await getDocsWithTimeout(fallbackQuery, 4000);
+      if (fallbackSnap && !fallbackSnap.empty) {
+        snapshot = fallbackSnap;
+      }
     }
 
-    if (snapshot.empty) return [];
+    if (!snapshot || snapshot.empty) return [];
 
     const parsed: Competitor[] = snapshot.docs.map((docSnap) => {
       const data = docSnap.data() as RawUserDoc;

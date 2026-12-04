@@ -106,35 +106,39 @@ function LeagueContent() {
 
 
 
-  // Sync logged-in user to Firestore, then fetch strictly real users for the active tier
+  // Sync logged-in user to Firestore in the background (non-blocking)
+  useEffect(() => {
+    if (!user?.uid) return;
+    void syncUserToLeaderboard(
+      user.uid,
+      { displayName: user.displayName, photoURL: user.photoURL },
+      userAssignedTier,
+      progress.xp,
+      progress.streak
+    );
+  }, [user, userAssignedTier, progress.xp, progress.streak]);
+
+  // Fetch strictly real users from Firestore for the active tier
   useEffect(() => {
     let isMounted = true;
     setIsLoadingMembers(true);
 
-    const loadLeaderboard = async () => {
-      if (user?.uid) {
-        await syncUserToLeaderboard(
-          user.uid,
-          { displayName: user.displayName, photoURL: user.photoURL },
-          userAssignedTier,
-          progress.xp,
-          progress.streak
-        );
-      }
-
-      const members = await fetchRealLeaderboardMembers(activeTier);
-      if (isMounted) {
-        setRealMembers(members);
-        setIsLoadingMembers(false);
-      }
-    };
-
-    loadLeaderboard();
+    fetchRealLeaderboardMembers(activeTier)
+      .then((members) => {
+        if (isMounted) {
+          setRealMembers(members);
+        }
+      })
+      .finally(() => {
+        if (isMounted) {
+          setIsLoadingMembers(false);
+        }
+      });
 
     return () => {
       isMounted = false;
     };
-  }, [activeTier, user, userAssignedTier, progress.xp, progress.streak]);
+  }, [activeTier]);
 
   const activeTierConfig = LEAGUE_TIERS[activeTier] || LEAGUE_TIERS.Geležis;
   const isViewingUserTier = activeTier === userAssignedTier;
@@ -375,19 +379,19 @@ function LeagueContent() {
         </div>
 
         {/* Loading State, Empty State, or Real Leaderboard */}
-        {isLoadingMembers ? (
+        {isLoadingMembers && unifiedList.length === 0 ? (
           <section className="mb-6 space-y-3" aria-label="Loading leaderboard">
             <div className="grid grid-cols-3 gap-2.5 sm:gap-3.5 max-w-xl mx-auto">
               {[0, 1, 2].map((i) => (
                 <div
                   key={i}
-                  className={`h-36 rounded-2xl bg-white border border-zinc-200/80 animate-pulse ${i === 1 ? '-mt-2 h-40' : ''}`}
+                  className={`h-36 rounded-2xl bg-zinc-200/60 border border-zinc-200/80 animate-pulse ${i === 1 ? '-mt-2 h-40' : ''}`}
                 />
               ))}
             </div>
             <div className="space-y-2 pt-2">
               {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="h-14 rounded-2xl bg-white border border-zinc-200/80 animate-pulse" />
+                <div key={i} className="h-14 rounded-2xl bg-zinc-200/60 border border-zinc-200/80 animate-pulse" />
               ))}
             </div>
           </section>

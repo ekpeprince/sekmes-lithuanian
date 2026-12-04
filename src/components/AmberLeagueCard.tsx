@@ -28,33 +28,39 @@ export const AmberLeagueCard: React.FC = () => {
     return () => clearInterval(interval);
   }, []);
 
-  // Sync user progress to Firestore and fetch real leaderboard members
+  // Sync user progress to Firestore in the background (non-blocking)
+  useEffect(() => {
+    if (!user?.uid) return;
+    void syncUserToLeaderboard(
+      user.uid,
+      {
+        displayName: user.displayName,
+        photoURL: user.photoURL,
+      },
+      currentTier,
+      progress.xp,
+      progress.streak
+    );
+  }, [user, currentTier, progress.xp, progress.streak]);
+
+  // Fetch real leaderboard members from Firestore
   useEffect(() => {
     let isMounted = true;
-    const syncAndLoad = async () => {
-      if (user?.uid) {
-        await syncUserToLeaderboard(
-          user.uid,
-          {
-            displayName: user.displayName,
-            photoURL: user.photoURL,
-          },
-          currentTier,
-          progress.xp,
-          progress.streak
-        );
-      }
-      const members = await fetchRealLeaderboardMembers(currentTier);
-      if (isMounted) {
-        setRealMembers(members);
-        setIsLoading(false);
-      }
-    };
-    syncAndLoad();
+    fetchRealLeaderboardMembers(currentTier)
+      .then((members) => {
+        if (isMounted) {
+          setRealMembers(members);
+        }
+      })
+      .finally(() => {
+        if (isMounted) {
+          setIsLoading(false);
+        }
+      });
     return () => {
       isMounted = false;
     };
-  }, [user, currentTier, progress.xp, progress.streak]);
+  }, [currentTier]);
 
   const userName = user?.displayName?.trim() || 'Learner';
   const leaderboard: Competitor[] = useMemo(() => {
@@ -175,7 +181,7 @@ export const AmberLeagueCard: React.FC = () => {
 
         {/* Mini Standings (Top 5 + User highlight) */}
         <div className="flex flex-col gap-1.5 mb-3">
-          {isLoading ? (
+          {isLoading && leaderboard.length === 0 ? (
             <div className="space-y-1.5 py-2">
               {[0, 1, 2].map((i) => (
                 <div key={i} className="h-9 rounded-xl bg-slate-100 animate-pulse" />
