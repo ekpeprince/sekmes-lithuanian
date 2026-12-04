@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { GoogleGenAI, type LiveConnectConfig, type LiveServerMessage, type Session } from '@google/genai';
-import { Mic, MicOff, PhoneOff, Radio, Sparkles, Volume2, AlertCircle } from 'lucide-react';
+import { Mic, MicOff, PhoneOff, AlertCircle } from 'lucide-react';
 
 export interface AisteLiveCallModalProps {
   isOpen: boolean;
@@ -476,109 +477,153 @@ export const AisteLiveCallModal: React.FC<AisteLiveCallModalProps> = ({
     onClose();
   };
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
   const mins = String(Math.floor(elapsedSeconds / 60)).padStart(2, '0');
   const secs = String(elapsedSeconds % 60).padStart(2, '0');
+  const isSpeaking = status === 'speaking';
+  const isLive = status === 'connected' || status === 'speaking';
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="w-full max-w-md rounded-3xl bg-gradient-to-b from-slate-900 via-emerald-950 to-slate-900 text-white p-6 shadow-2xl border border-emerald-500/30 flex flex-col items-center gap-5 relative overflow-hidden">
-        {/* Top bar */}
-        <div className="w-full flex items-center justify-between text-xs">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 font-bold">
-            <Radio className="w-3.5 h-3.5 animate-pulse text-emerald-400" />
+  const quietStatusLabel =
+    status === 'connecting'
+      ? 'Connecting'
+      : status === 'error'
+      ? 'Connection issue'
+      : status === 'closed'
+      ? 'Call ended'
+      : isMuted
+      ? 'Muted'
+      : isSpeaking
+      ? 'Speaking'
+      : 'Listening';
+
+  const modalContent = (
+    <div
+      className="fixed inset-0 flex items-center justify-center z-50 bg-black/70 backdrop-blur-md p-4 animate-in fade-in duration-200"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Aistė Live Call"
+    >
+      <div className="bg-[#0E1114] border border-white/10 rounded-3xl shadow-2xl max-w-md w-full p-8 text-white flex flex-col items-center relative">
+        {/* Top Bar */}
+        <div className="w-full flex items-center justify-between">
+          <div className="inline-flex items-center gap-2 text-xs font-medium text-zinc-300">
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                status === 'error'
+                  ? 'bg-red-400'
+                  : isLive
+                  ? 'bg-emerald-400 animate-pulse'
+                  : 'bg-zinc-500 animate-pulse'
+              }`}
+            />
             <span>Aistė Live</span>
-          </span>
-          <span className="font-mono font-bold text-slate-300">
-            {status === 'connected' || status === 'speaking' ? `${mins}:${secs}` : '--:--'}
+          </div>
+          <span className="text-xs font-mono tabular-nums text-zinc-500">
+            {isLive ? `${mins}:${secs}` : '--:--'}
           </span>
         </div>
 
-        {/* Animated Aistė Voice Orb */}
-        <div className="relative flex items-center justify-center my-2">
-          {status === 'speaking' && (
-            <>
-              <span className="absolute w-36 h-36 rounded-full bg-emerald-400/20 animate-ping" />
-              <span className="absolute w-28 h-28 rounded-full bg-amber-400/20 animate-pulse" />
-            </>
+        {/* Centerpiece: Refined 88px Minimalist Orb & Reactive Waveform */}
+        <div className="relative flex items-center justify-center mt-8 mb-6">
+          {/* Subtle reactive outer halo */}
+          <span
+            className={`absolute rounded-full border transition-all duration-500 pointer-events-none ${
+              isSpeaking
+                ? 'w-[124px] h-[124px] border-white/15 bg-white/[0.03] scale-105 animate-pulse'
+                : isLive && !isMuted
+                ? 'w-[108px] h-[108px] border-white/10 scale-100'
+                : 'w-[96px] h-[96px] border-white/5 scale-95 opacity-60'
+            }`}
+          />
+          {isSpeaking && (
+            <span className="absolute w-[140px] h-[140px] rounded-full border border-white/[0.06] animate-ping pointer-events-none" />
           )}
+
+          {/* 88px Matte Metallic Orb */}
           <div
-            className={`relative w-24 h-24 rounded-full flex items-center justify-center shadow-xl border-2 transition-all duration-300 ${
-              status === 'speaking'
-                ? 'bg-gradient-to-tr from-emerald-500 to-amber-400 border-white scale-105'
-                : status === 'connected'
-                ? 'bg-gradient-to-tr from-emerald-600 to-teal-500 border-emerald-300/60'
-                : status === 'error'
-                ? 'bg-rose-900/70 border-rose-400/60'
-                : 'bg-slate-800 border-slate-600 animate-pulse'
+            className={`relative w-[88px] h-[88px] rounded-full flex items-center justify-center border transition-all duration-300 shadow-inner ${
+              status === 'error'
+                ? 'bg-red-950/40 border-red-500/30'
+                : isSpeaking
+                ? 'bg-gradient-to-b from-zinc-700/80 to-zinc-900 border-white/25 scale-[1.03]'
+                : 'bg-gradient-to-b from-zinc-800/90 to-zinc-950 border-white/15'
             }`}
           >
             {status === 'error' ? (
-              <AlertCircle className="w-10 h-10 text-rose-300" />
-            ) : status === 'speaking' ? (
-              <Volume2 className="w-10 h-10 text-slate-950 animate-bounce" />
+              <AlertCircle className="w-7 h-7 text-red-400" />
             ) : (
-              <Sparkles className="w-10 h-10 text-white" />
+              <div className="flex items-center justify-center gap-1 h-7" aria-hidden="true">
+                {[0, 1, 2, 3, 4].map((bar) => {
+                  const speakingHeights = ['h-3', 'h-6', 'h-7', 'h-5', 'h-3'];
+                  const listeningHeights = ['h-1.5', 'h-2.5', 'h-3.5', 'h-2.5', 'h-1.5'];
+                  const mutedHeights = ['h-1', 'h-1', 'h-1', 'h-1', 'h-1'];
+                  const barHeight = isMuted
+                    ? mutedHeights[bar]
+                    : isSpeaking
+                    ? speakingHeights[bar]
+                    : listeningHeights[bar];
+
+                  return (
+                    <span
+                      key={bar}
+                      style={{
+                        animationDelay: `${bar * 110}ms`,
+                        animationDuration: isSpeaking ? '650ms' : '1600ms',
+                      }}
+                      className={`w-[3px] rounded-full transition-all duration-300 ${barHeight} ${
+                        isMuted
+                          ? 'bg-zinc-600'
+                          : isSpeaking
+                          ? 'bg-white animate-pulse'
+                          : isLive
+                          ? 'bg-zinc-400 animate-pulse'
+                          : 'bg-zinc-600 animate-pulse'
+                      }`}
+                    />
+                  );
+                })}
+              </div>
             )}
           </div>
         </div>
 
-        {/* Title & Status */}
-        <div className="text-center space-y-1">
-          <h3 className="text-xl font-black tracking-tight">Aistė • Live Lithuanian Call</h3>
-          <p className="text-xs text-emerald-200/80 font-medium">{scenarioTitle}</p>
-          <p className="text-xs font-bold text-amber-300 pt-1">
-            {status === 'connecting' && 'Connecting to Aistė live voice...'}
-            {status === 'connected' && (isMuted ? 'Microphone muted' : 'Listening — speak naturally in Lithuanian!')}
-            {status === 'speaking' && 'Aistė is speaking... (speak anytime to interrupt)'}
-            {status === 'closed' && 'Call ended'}
-            {status === 'error' && 'Connection issue'}
-          </p>
+        {/* Identity & Quiet Status */}
+        <div className="text-center">
+          <h3 className="text-xl font-semibold tracking-tight text-white">Aistė</h3>
+          <p className="text-sm text-zinc-400 mt-1">Lithuanian Tutor • {scenarioTitle}</p>
+          <p className="text-xs text-zinc-500 mt-2">{quietStatusLabel}</p>
         </div>
 
-        {/* Live Captions Box */}
-        <div className="w-full min-h-[96px] max-h-40 overflow-y-auto rounded-2xl bg-black/35 border border-white/10 p-3.5 space-y-2 text-xs">
+        {/* Borderless Live Captions */}
+        <div className="w-full min-h-[100px] max-h-[140px] overflow-y-auto mt-6 mb-7 px-1 flex flex-col justify-center space-y-2.5 text-sm leading-relaxed text-center">
           {errorMessage ? (
-            <p className="text-rose-300 font-semibold text-center">{errorMessage}</p>
-          ) : liveUserCaption || liveAisteCaption ? (
+            <p className="text-red-400 text-xs">{errorMessage}</p>
+          ) : (
             <>
               {liveUserCaption && (
-                <div className="text-emerald-300">
-                  <span className="font-black uppercase text-[10px] tracking-wider text-emerald-400 mr-1.5">
-                    You:
-                  </span>
-                  <span className="font-medium">{liveUserCaption}</span>
-                </div>
+                <p className="text-zinc-400">{liveUserCaption}</p>
               )}
               {liveAisteCaption && (
-                <div className="text-white">
-                  <span className="font-black uppercase text-[10px] tracking-wider text-amber-300 mr-1.5">
-                    Aistė:
-                  </span>
-                  <span className="font-semibold">{liveAisteCaption}</span>
-                </div>
+                <p className="text-white">{liveAisteCaption}</p>
               )}
             </>
-          ) : (
-            <p className="text-slate-400 text-center italic py-4">
-              Live Lithuanian captions will appear here as you and Aistė speak...
-            </p>
           )}
         </div>
 
-        {/* Controls */}
-        <div className="flex items-center justify-center gap-5 pt-1">
+        {/* Minimalist Circular Call Controls */}
+        <div className="flex items-center justify-center gap-6">
           <button
             type="button"
             onClick={handleToggleMute}
-            disabled={status !== 'connected' && status !== 'speaking'}
-            className={`w-13 h-13 rounded-full flex items-center justify-center transition active:scale-95 cursor-pointer border disabled:opacity-40 ${
+            disabled={!isLive}
+            className={`w-[52px] h-[52px] rounded-full flex items-center justify-center transition-all duration-200 active:scale-95 cursor-pointer disabled:opacity-35 ${
               isMuted
-                ? 'bg-amber-500 text-slate-950 border-amber-300'
-                : 'bg-white/10 hover:bg-white/20 text-white border-white/20'
+                ? 'bg-white text-zinc-950 hover:bg-zinc-200'
+                : 'bg-white/10 hover:bg-white/15 text-white'
             }`}
-            title={isMuted ? 'Unmute microphone' : 'Mute microphone'}
+            aria-label={isMuted ? 'Unmute microphone' : 'Mute microphone'}
+            title={isMuted ? 'Unmute' : 'Mute'}
           >
             {isMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
           </button>
@@ -586,18 +631,16 @@ export const AisteLiveCallModal: React.FC<AisteLiveCallModalProps> = ({
           <button
             type="button"
             onClick={handleHangUp}
-            className="px-6 h-13 rounded-full bg-rose-600 hover:bg-rose-500 text-white font-black text-xs uppercase tracking-wider flex items-center gap-2 shadow-lg transition active:scale-95 cursor-pointer"
-            title="End live call"
+            className="w-[52px] h-[52px] rounded-full bg-red-500/90 hover:bg-red-500 text-white flex items-center justify-center shadow-lg shadow-red-500/20 transition-all duration-200 active:scale-95 cursor-pointer"
+            aria-label="End call"
+            title="End call"
           >
-            <PhoneOff className="w-4 h-4" />
-            <span>End Call</span>
+            <PhoneOff className="w-5 h-5" />
           </button>
         </div>
-
-        <p className="text-[10px] text-slate-400 text-center">
-          Tip: Wear headphones for crisp barge-in without speaker echo.
-        </p>
       </div>
     </div>
   );
+
+  return createPortal(modalContent, document.body);
 };
