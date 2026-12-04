@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { synthesizeAisteSpeechWav } from '@/lib/geminiLive';
 
 export const runtime = 'nodejs';
 
@@ -9,46 +10,29 @@ async function handleTtsRequest(rawText: string) {
   }
 
   try {
-    // 1. Convert exclamation marks '!' into a period to avoid pitch distortion while forcing a natural pause
+    // Normalize punctuation and whitespace for clean Lithuanian prosody
     let naturalSpeech = text.replace(/!+/g, '.');
-    // 2. Normalize ellipses or repeated punctuation
     naturalSpeech = naturalSpeech.replace(/\.{2,}/g, '.');
-    // 3. Ensure spaces follow commas, periods, and question marks for natural prosodic cadence
     naturalSpeech = naturalSpeech.replace(/([,?.])(?=[^\s])/g, '$1 ');
-    // 4. Clean up excess whitespace
     naturalSpeech = naturalSpeech.replace(/\s+/g, ' ').trim();
 
     if (!naturalSpeech) {
       return new Response('Missing text parameter', { status: 400 });
     }
 
-    const encoded = encodeURIComponent(naturalSpeech.slice(0, 300));
-    const ttsUrl = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encoded}&tl=lt&client=tw-ob`;
+    const wavBuffer = await synthesizeAisteSpeechWav(naturalSpeech.slice(0, 300));
+    const body = new Uint8Array(wavBuffer);
 
-    const audioRes = await fetch(ttsUrl, {
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        Referer: 'https://translate.google.com/',
-      },
-    });
-
-    if (!audioRes.ok) {
-      console.error('[TTS_FETCH_FAILED]: status', audioRes.status);
-      return new Response('TTS fetch failed', { status: 500 });
-    }
-
-    const arrayBuffer = await audioRes.arrayBuffer();
-    return new Response(arrayBuffer, {
+    return new Response(body, {
       status: 200,
       headers: {
-        'Content-Type': 'audio/mpeg',
-        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        'Content-Type': 'audio/wav',
+        'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800',
       },
     });
   } catch (error) {
-    console.error('[TTS_ERROR]:', error);
-    return new Response('TTS fetch failed', { status: 500 });
+    console.error('[AISTE_TTS_ERROR]:', error);
+    return new Response('Aistė voice synthesis failed', { status: 500 });
   }
 }
 

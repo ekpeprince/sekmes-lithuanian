@@ -2,7 +2,7 @@
 import { UNITS } from '@/data/curriculum';
 import { SPEAKING_DRILLS } from '@/data/speakingDrills';
 
-export const AUDIO_CACHE_NAME = 'sekmes-audio-v1';
+export const AUDIO_CACHE_NAME = 'sekmes-audio-aiste-v1';
 
 // Extract all essential Lithuanian curriculum phrases for offline learning
 export function getAllCurriculumPhrases(): string[] {
@@ -131,7 +131,7 @@ export async function downloadOfflineAudioPack(
 
   for (const phrase of phrases) {
     try {
-      const audioUrl = `/api/tts?text=${encodeURIComponent(phrase)}&v=2`;
+      const audioUrl = `/api/tts?text=${encodeURIComponent(phrase)}&v=3`;
       const request = new Request(audioUrl, { method: 'GET' });
 
       // Check if already in cache

@@ -167,7 +167,7 @@ class SoundManager {
   }
 
   private currentAudio: HTMLAudioElement | null = null;
-  private voiceGender: 'female' | 'male' = 'male';
+  private voiceGender: 'female' | 'male' = 'female';
 
   public setVoiceGender(gender: 'female' | 'male') {
     this.voiceGender = gender;
@@ -177,7 +177,7 @@ class SoundManager {
     return this.voiceGender;
   }
 
-  // Pronounce Lithuanian text with native Lithuanian audio
+  // Pronounce Lithuanian text exclusively using Aistė's Gemini 3.8 Live replicated voice
   public speak(
     text: string,
     optionsOrOnEnd?: { slow?: boolean; onEnd?: () => void } | (() => void)
@@ -207,7 +207,7 @@ class SoundManager {
 
     try {
       const isSlow = typeof optionsOrOnEnd === 'object' && Boolean(optionsOrOnEnd?.slow);
-      const audio = new Audio(`/api/tts?text=${encodeURIComponent(cleanText)}&v=2`);
+      const audio = new Audio(`/api/tts?text=${encodeURIComponent(cleanText)}&v=3`);
       audio.playbackRate = isSlow ? 0.75 : 1.0;
       this.currentAudio = audio;
 

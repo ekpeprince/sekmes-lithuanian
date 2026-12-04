@@ -6,6 +6,7 @@ import {
   type AuthToken,
   type LiveCallbacks,
   type LiveConnectConfig,
+  type LiveServerMessage,
   type Session,
 } from '@google/genai';
 
@@ -157,4 +158,123 @@ export async function createAisteLiveSessionBootstrap(params: {
     model: GEMINI_LIVE_MODEL,
     config,
   };
+}
+
+const MAX_TTS_CACHE_ENTRIES = 200;
+const ttsWavCache = new Map<string, Buffer>();
+
+/**
+ * Wraps raw 24kHz mono 16-bit signed little-endian PCM (`s16le`) in a standard 44-byte WAV header
+ * so HTML5 `<audio>` elements can play it natively across all browsers.
+ */
+export function pcm24kToWav(pcmBuffer: Buffer, sampleRate = 24000, channels = 1): Buffer {
+  const bitsPerSample = 16;
+  const byteRate = sampleRate * channels * (bitsPerSample / 8);
+  const blockAlign = channels * (bitsPerSample / 8);
+  const dataSize = pcmBuffer.length;
+
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + dataSize, 4);
+  header.write('WAVE', 8);
+  header.write('fmt ', 12);
+  header.writeUInt32LE(16, 16); // PCM fmt chunk size
+  header.writeUInt16LE(1, 20); // AudioFormat = PCM
+  header.writeUInt16LE(channels, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(byteRate, 28);
+  header.writeUInt16LE(blockAlign, 32);
+  header.writeUInt16LE(bitsPerSample, 34);
+  header.write('data', 36);
+  header.writeUInt32LE(dataSize, 40);
+
+  return Buffer.concat([header, pcmBuffer]);
+}
+
+/**
+ * Synthesizes Lithuanian speech strictly using Aistė's `gemini-3.8-live` replicated voice
+ * (`public/audio/aiste_24k.pcm`, `mimeType: "audio/pcm;rate=24000"`, `languageCode: "lt"`).
+ */
+export async function synthesizeAisteSpeechWav(text: string): Promise<Buffer> {
+  const cacheKey = text.trim();
+  const cached = ttsWavCache.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
+  const pcmChunks: Buffer[] = [];
+  let resolveTurn!: () => void;
+  let rejectTurn!: (err: Error) => void;
+  const turnCompleted = new Promise<void>((resolve, reject) => {
+    resolveTurn = resolve;
+    rejectTurn = reject;
+  });
+  turnCompleted.catch(() => {});
+
+  const timeoutId = setTimeout(() => {
+    rejectTurn(new Error('Aistė TTS synthesis timed out after 20s.'));
+  }, 20000);
+
+  const session = await connectAisteLiveSession({
+    options: {
+      temperature: 0.2,
+      systemInstruction:
+        'You are Aistė, a native Lithuanian voice narrator. Read ONLY the exact Lithuanian text provided by the user aloud clearly and naturally. Do not add any greeting, translation, commentary, or extra words.',
+    },
+    callbacks: {
+      onmessage: (msg: LiveServerMessage) => {
+        const content = msg.serverContent;
+        if (!content) return;
+
+        if (content.modelTurn?.parts) {
+          for (const part of content.modelTurn.parts) {
+            if (part.inlineData?.data) {
+              pcmChunks.push(Buffer.from(part.inlineData.data, 'base64'));
+            }
+          }
+        }
+
+        if (content.turnComplete) {
+          resolveTurn();
+        }
+      },
+      onerror: (ev: ErrorEvent) => {
+        rejectTurn(new Error(ev.message || 'Gemini Live TTS WebSocket error.'));
+      },
+      onclose: () => {
+        resolveTurn();
+      },
+    },
+  });
+
+  try {
+    session.sendRealtimeInput({
+      text: `Perskaityk tiksliai šį lietuvišką tekstą garsiai, nieko nepridėdama: ${cacheKey}`,
+    });
+    await turnCompleted;
+  } finally {
+    clearTimeout(timeoutId);
+    try {
+      session.close();
+    } catch {
+      // Ignore close errors
+    }
+  }
+
+  const mergedPcm = Buffer.concat(pcmChunks);
+  if (mergedPcm.length === 0) {
+    throw new Error('No PCM audio returned from Gemini 3.8 Live.');
+  }
+
+  const wavBuffer = pcm24kToWav(mergedPcm, 24000, 1);
+
+  if (ttsWavCache.size >= MAX_TTS_CACHE_ENTRIES) {
+    const oldestKey = ttsWavCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      ttsWavCache.delete(oldestKey);
+    }
+  }
+  ttsWavCache.set(cacheKey, wavBuffer);
+
+  return wavBuffer;
 }
