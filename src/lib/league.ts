@@ -23,14 +23,16 @@ export interface LeagueTierConfig {
 
 export interface Competitor {
   id: string;
+  uid?: string;
   name: string;
-  city: string;
-  flag: string;
+  city?: string;
+  flag?: string;
   avatarColor: string;
   initials: string;
   photoURL?: string;
   streak: number;
   xp: number;
+  league?: LeagueTier;
   isUser?: boolean;
   isCurrentUser?: boolean;
   rank: number;
@@ -176,143 +178,4 @@ export function getLeagueTimeRemaining(): {
     weekNumber,
     isEndingSoon: days === 0 && hours < 8,
   };
-}
-
-/**
- * Curated pool of realistic learners (Lithuanian locals + diaspora & expats learning Lithuanian)
- */
-const LEARNER_POOL: Array<{ name: string; city: string; flag: string; avatarColor: string }> = [
-  { name: 'Emilija Kazlauskaitė', city: 'Vilnius', flag: '🇱🇹', avatarColor: 'from-amber-600 to-amber-800' },
-  { name: 'Lukas Valančius', city: 'Kaunas', flag: '🇱🇹', avatarColor: 'from-slate-600 to-slate-800' },
-  { name: 'Austėja Radvilaitė', city: 'Klaipėda', flag: '🇱🇹', avatarColor: 'from-emerald-600 to-teal-800' },
-  { name: 'Matas Jankauskas', city: 'Šiauliai', flag: '🇱🇹', avatarColor: 'from-amber-700 to-orange-800' },
-  { name: 'Gabrielė Petraitytė', city: 'Panevėžys', flag: '🇱🇹', avatarColor: 'from-stone-600 to-stone-800' },
-  { name: 'Mindaugas Balčiūnas', city: 'Alytus', flag: '🇱🇹', avatarColor: 'from-slate-700 to-zinc-800' },
-  { name: 'Dovydas Navickas', city: 'Marijampolė', flag: '🇱🇹', avatarColor: 'from-emerald-700 to-green-900' },
-  { name: 'Kotryna Stankevičiūtė', city: 'Utena', flag: '🇱🇹', avatarColor: 'from-amber-600 to-amber-800' },
-  { name: 'Karolis Žukauskas', city: 'Vilnius', flag: '🇱🇹', avatarColor: 'from-slate-600 to-slate-800' },
-  { name: 'Elena Vaitkutė', city: 'Klaipėda', flag: '🇱🇹', avatarColor: 'from-teal-600 to-emerald-800' },
-  { name: 'Liam O’Connor', city: 'Dublin', flag: '🇮🇪', avatarColor: 'from-emerald-600 to-teal-800' },
-  { name: 'Sarah Miller', city: 'Chicago', flag: '🇺🇸', avatarColor: 'from-slate-600 to-slate-800' },
-  { name: 'Markus Weber', city: 'Berlin', flag: '🇩🇪', avatarColor: 'from-amber-700 to-amber-900' },
-  { name: 'Sofia Rossi', city: 'Rome', flag: '🇮🇹', avatarColor: 'from-stone-600 to-stone-800' },
-  { name: 'Piotr Wiśniewski', city: 'Warsaw', flag: '🇵🇱', avatarColor: 'from-slate-700 to-slate-900' },
-  { name: 'Olena Shevchenko', city: 'Vilnius', flag: '🇺🇦', avatarColor: 'from-amber-600 to-amber-800' },
-  { name: 'Henrik Larsson', city: 'Stockholm', flag: '🇸🇪', avatarColor: 'from-slate-600 to-slate-800' },
-  { name: 'Julija Urbonaitė', city: 'Trakai', flag: '🇱🇹', avatarColor: 'from-emerald-700 to-teal-900' },
-  { name: 'Tomas Rimkus', city: 'Palanga', flag: '🇱🇹', avatarColor: 'from-stone-600 to-stone-800' },
-  { name: 'Rasa Baranauskaitė', city: 'Druskininkai', flag: '🇱🇹', avatarColor: 'from-amber-600 to-amber-800' },
-  { name: 'James Evans', city: 'London', flag: '🇬🇧', avatarColor: 'from-slate-600 to-slate-800' },
-  { name: 'Camille Dubois', city: 'Paris', flag: '🇫🇷', avatarColor: 'from-stone-600 to-stone-800' },
-  { name: 'Gytis Mockus', city: 'Biržai', flag: '🇱🇹', avatarColor: 'from-amber-700 to-orange-800' },
-  { name: 'Kamilė Norkutė', city: 'Kėdainiai', flag: '🇱🇹', avatarColor: 'from-emerald-600 to-teal-800' },
-  { name: 'Tadas Kučinskas', city: 'Mažeikiai', flag: '🇱🇹', avatarColor: 'from-slate-700 to-zinc-800' },
-  { name: 'Viktorija Astrauskaitė', city: 'Telšiai', flag: '🇱🇹', avatarColor: 'from-amber-600 to-amber-800' },
-  { name: 'Jokūbas Šimkus', city: 'Tauragė', flag: '🇱🇹', avatarColor: 'from-slate-600 to-slate-800' },
-  { name: 'Chloe Brown', city: 'Toronto', flag: '🇨🇦', avatarColor: 'from-stone-600 to-stone-800' },
-  { name: 'Simona Bagdonaitė', city: 'Ukmergė', flag: '🇱🇹', avatarColor: 'from-emerald-600 to-teal-800' },
-  { name: 'Paulius Lukauskas', city: 'Rokiškis', flag: '🇱🇹', avatarColor: 'from-amber-600 to-amber-800' },
-];
-
-/**
- * Generate stable pseudo-random integer based on seed
- */
-function pseudoRandom(seed: number): number {
-  const x = Math.sin(seed) * 10000;
-  return x - Math.floor(x);
-}
-
-/**
- * Gets or generates a deterministic, persistent weekly cohort for a given league tier.
- * The 29 competitor scores are fixed for the week with realistic day-of-week progression,
- * allowing the user to ACTUALLY overtake opponents as they practice!
- */
-export function getWeeklyCohort(
-  tier: LeagueTier,
-  userXp: number,
-  userInfo?: { name?: string; avatar?: string; photoURL?: string; streak?: number }
-): Competitor[] {
-  const { weekNumber } = getLeagueTimeRemaining();
-  const now = new Date();
-  const dayOfWeekFactor = (now.getDay() === 0 ? 7 : now.getDay()) / 7; // Sunday has highest XP
-
-  // Tier XP scaling brackets
-  const xpBrackets: Record<LeagueTier, { min: number; max: number; baseStreak: number }> = {
-    Geležis: { min: 30, max: 180, baseStreak: 3 },
-    Bronza: { min: 140, max: 420, baseStreak: 6 },
-    Sidabras: { min: 350, max: 800, baseStreak: 9 },
-    Auksas: { min: 700, max: 1450, baseStreak: 12 },
-    Gintaras: { min: 1400, max: 2400, baseStreak: 16 },
-    Deimantas: { min: 2400, max: 4000, baseStreak: 21 },
-  };
-
-  const bracket = xpBrackets[tier] || xpBrackets.Bronza;
-
-  // Generate 29 distinct competitors for the cohort
-  const cohortCompetitors: Competitor[] = LEARNER_POOL.slice(0, 29).map((learner, index) => {
-    // Deterministic seed for stability throughout current week
-    const seed = weekNumber * 100 + index * 17 + tier.length * 3;
-    const rand = pseudoRandom(seed);
-    const randStreak = pseudoRandom(seed + 1);
-
-    // Score distributes from max down to min across the 29 ranks
-    const rankRatio = (29 - index) / 29;
-    const targetXp = bracket.min + Math.round((bracket.max - bracket.min) * (rankRatio * 0.85 + rand * 0.15));
-    // Apply progress factor based on day of week
-    const weeklyXp = Math.max(bracket.min, Math.round(targetXp * (0.65 + dayOfWeekFactor * 0.35)));
-
-    const streak = Math.max(1, Math.round(bracket.baseStreak + (randStreak * 6 - 3)));
-
-    const initials = learner.name
-      .split(' ')
-      .map((n) => n[0])
-      .join('')
-      .toUpperCase();
-
-    return {
-      id: `learner_${tier}_${index}`,
-      name: learner.name,
-      city: learner.city,
-      flag: learner.flag,
-      avatarColor: learner.avatarColor,
-      initials,
-      streak,
-      xp: weeklyXp,
-      rank: 0,
-    };
-  });
-
-  // User participant entry with real XP
-  const userName = userInfo?.name || 'Tu (You)';
-  const userInitials = userName
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join('')
-    .toUpperCase() || 'TU';
-
-  const userCompetitor: Competitor = {
-    id: 'user_active',
-    name: userName,
-    city: 'Lietuva',
-    flag: '🇱🇹',
-    avatarColor: 'from-amber-400 to-orange-500',
-    initials: userInitials,
-    photoURL: userInfo?.photoURL,
-    streak: Math.max(1, userInfo?.streak || 1),
-    xp: userXp,
-    isUser: true,
-    isCurrentUser: true,
-    rank: 0,
-  };
-
-  // Combine user into cohort if participating (userXp >= 0) and rank by XP descending
-  const allParticipants = userXp >= 0 ? [...cohortCompetitors, userCompetitor] : [...cohortCompetitors];
-  allParticipants.sort((a, b) => b.xp - a.xp);
-
-  return allParticipants.map((comp, idx) => ({
-    ...comp,
-    rank: idx + 1,
-  }));
 }

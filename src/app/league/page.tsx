@@ -19,10 +19,13 @@ import {
   Swords,
   X,
   Lightbulb,
+  Share2,
+  Check,
+  Users,
 } from 'lucide-react';
 import { useGame } from '@/context/GameContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { LEAGUE_TIERS, LeagueTier, getLeagueTimeRemaining, getWeeklyCohort, Competitor } from '@/lib/league';
+import { LEAGUE_TIERS, LeagueTier, getLeagueTimeRemaining, Competitor } from '@/lib/league';
 import { syncUserToLeaderboard, fetchRealLeaderboardMembers } from '@/lib/leagueSync';
 import { LeagueBattleModal } from '@/components/LeagueBattleModal';
 import { RealtimeBattleModal } from '@/components/RealtimeBattleModal';
@@ -63,6 +66,8 @@ function LeagueContent() {
   const activeTier: LeagueTier = selectedTier ?? userAssignedTier;
   const setActiveTier = (tier: LeagueTier) => setSelectedTier(tier);
   const [realMembers, setRealMembers] = useState<Competitor[]>([]);
+  const [isLoadingMembers, setIsLoadingMembers] = useState(true);
+  const [shareCopied, setShareCopied] = useState(false);
   const [showRewardsModal, setShowRewardsModal] = useState(false);
   const [isBattleOpen, setIsBattleOpen] = useState(() => battleParam === 'invite');
   const [realtimeRoomId, setRealtimeRoomId] = useState<string | null>(() => {
@@ -101,120 +106,130 @@ function LeagueContent() {
 
 
 
-  // Sync logged-in user to Firestore
-  useEffect(() => {
-    if (user?.uid) {
-      syncUserToLeaderboard(
-        user.uid,
-        { displayName: user.displayName, photoURL: user.photoURL },
-        userAssignedTier,
-        progress.xp,
-        progress.streak
-      );
-    }
-  }, [user, userAssignedTier, progress.xp, progress.streak]);
-
-  // Fetch real users from Firestore for the active tier
+  // Sync logged-in user to Firestore, then fetch strictly real users for the active tier
   useEffect(() => {
     let isMounted = true;
-    fetchRealLeaderboardMembers(activeTier).then((members) => {
-      if (isMounted && members.length > 0) {
-        setRealMembers(members);
+    setIsLoadingMembers(true);
+
+    const loadLeaderboard = async () => {
+      if (user?.uid) {
+        await syncUserToLeaderboard(
+          user.uid,
+          { displayName: user.displayName, photoURL: user.photoURL },
+          userAssignedTier,
+          progress.xp,
+          progress.streak
+        );
       }
-    });
+
+      const members = await fetchRealLeaderboardMembers(activeTier);
+      if (isMounted) {
+        setRealMembers(members);
+        setIsLoadingMembers(false);
+      }
+    };
+
+    loadLeaderboard();
+
     return () => {
       isMounted = false;
     };
-  }, [activeTier]);
+  }, [activeTier, user, userAssignedTier, progress.xp, progress.streak]);
 
   const activeTierConfig = LEAGUE_TIERS[activeTier] || LEAGUE_TIERS.Geležis;
   const isViewingUserTier = activeTier === userAssignedTier;
 
-  // Generate deterministic weekly cohort for the selected tier and merge into unified list
+  // Build unified list strictly from real Firestore users (zero mock/bot fallbacks)
   const unifiedList = useMemo(() => {
-    const userName = user?.displayName || (user?.email ? user.email.split('@')[0] : 'Tu (You)');
-    const cohort = getWeeklyCohort(activeTier, isViewingUserTier ? progress.xp : -1, {
-      name: userName,
-      photoURL: user?.photoURL || undefined,
-      streak: progress.streak,
-    });
-
-    let list: Competitor[];
-    // If real Firestore members exist, merge them
-    if (realMembers.length > 0) {
-      const mergedMap = new Map<string, Competitor>();
-      realMembers.forEach((m) => mergedMap.set(m.name, m));
-
-      // Check if realMembers already has this user
-      const hasRealUser = realMembers.some(
-        (m) =>
-          (user?.uid && m.id === `firestore_${user.uid}`) ||
-          (user?.displayName && m.name === user.displayName) ||
-          (user?.email && m.name === user.email.split('@')[0])
-      );
-
-      cohort.forEach((c) => {
-        // Skip dummy user_active if user is already present in Firestore realMembers
-        if (c.id === 'user_active' && hasRealUser) return;
-        if (!mergedMap.has(c.name)) {
-          mergedMap.set(c.name, c);
-        }
-      });
-      list = Array.from(mergedMap.values());
-    } else {
-      list = [...cohort];
-    }
-
-    // Ensure the current user has isCurrentUser flag and deduplicate multiple matches
     let foundCurrentUser = false;
-    list = list.map((c) => {
+    const list: Competitor[] = realMembers.map((m) => {
       const isCurrent =
         !foundCurrentUser &&
-        (c.isCurrentUser ||
-          c.isUser ||
-          Boolean(user?.uid && c.id === `firestore_${user.uid}`) ||
-          Boolean(user?.displayName && c.name === user.displayName) ||
-          Boolean(user?.email && c.name === user.email.split('@')[0]));
+        Boolean(user?.uid && (m.uid === user.uid || m.id === user.uid));
 
       if (isCurrent) {
         foundCurrentUser = true;
         return {
-          ...c,
+          ...m,
           isUser: true,
           isCurrentUser: true,
-          // Guarantee latest XP and streak from local progress
-          xp: isViewingUserTier ? Math.max(c.xp, progress.xp) : c.xp,
-          streak: isViewingUserTier ? Math.max(c.streak, progress.streak) : c.streak,
+          xp: isViewingUserTier ? Math.max(m.xp, progress.xp) : m.xp,
+          streak: isViewingUserTier ? Math.max(m.streak, progress.streak) : m.streak,
         };
       }
-      return { ...c, isUser: false, isCurrentUser: false };
+      return { ...m, isUser: false, isCurrentUser: false };
     });
 
-    // Complete player roster unified into a single sorted array descending by XP
+    // If the logged-in user is viewing their own tier and Firestore sync hasn't surfaced them yet,
+    // include their real profile entry so they see their live standing immediately.
+    if (user?.uid && isViewingUserTier && !foundCurrentUser) {
+      const displayName = user.displayName?.trim() || 'Learner';
+      const initials =
+        displayName
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(0, 2)
+          .map((w) => w[0])
+          .join('')
+          .toUpperCase() || 'L';
+
+      list.push({
+        id: user.uid,
+        uid: user.uid,
+        name: displayName,
+        avatarColor: 'from-emerald-600 to-teal-700',
+        initials,
+        photoURL: user.photoURL || undefined,
+        streak: Math.max(0, progress.streak || 0),
+        xp: Math.max(0, progress.xp || 0),
+        league: userAssignedTier,
+        isUser: true,
+        isCurrentUser: true,
+        rank: 0,
+      });
+    }
+
     list.sort((a, b) => b.xp - a.xp);
+    return list.slice(0, 50).map((c, idx) => ({ ...c, rank: idx + 1 }));
+  }, [realMembers, user, isViewingUserTier, progress.xp, progress.streak, userAssignedTier]);
 
-    return list.slice(0, 30).map((c, idx) => ({ ...c, rank: idx + 1 }));
-  }, [activeTier, isViewingUserTier, progress.xp, progress.streak, user, realMembers]);
-
-  // Calculate userRank dynamically
-  const userRank = unifiedList.findIndex((p) => p.isCurrentUser) + 1 || 4;
-  const currentUser = unifiedList.find((p) => p.isCurrentUser) || {
-    id: 'user_active',
-    name: user?.displayName || (user?.email ? user.email.split('@')[0] : 'Tu (You)'),
-    city: 'Lietuva',
-    flag: '🇱🇹',
-    avatarColor: 'from-amber-400 to-orange-500',
-    initials: 'TU',
-    streak: Math.max(1, progress.streak || 1),
-    xp: progress.xp,
-    isUser: true,
-    isCurrentUser: true,
-    rank: userRank,
-  };
+  // Compute the logged-in user's real rank dynamically (never hardcoded)
+  const userIndex = unifiedList.findIndex((p) => p.isCurrentUser);
+  const userRank = userIndex >= 0 ? userIndex + 1 : null;
+  const currentUserXp = userIndex >= 0 ? unifiedList[userIndex].xp : progress.xp;
 
   const top3 = unifiedList.slice(0, 3);
   // Start the list directly from Rank 4 so Top 3 are NOT duplicated in the list
   const listCompetitors = unifiedList.slice(3);
+
+  const handleShareInvite = async () => {
+    const shareUrl =
+      typeof window !== 'undefined' ? `${window.location.origin}/league` : 'https://labasapp.com/league';
+    const shareText = `Join me in the ${activeTierConfig.englishName} on LabasApp and learn Lithuanian together!`;
+
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: 'LabasApp — Learn Lithuanian',
+          text: shareText,
+          url: shareUrl,
+        });
+        return;
+      } catch {
+        // User cancelled or share failed; fall through to clipboard copy
+      }
+    }
+
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      try {
+        await navigator.clipboard.writeText(`${shareText} ${shareUrl}`);
+        setShareCopied(true);
+        setTimeout(() => setShareCopied(false), 2500);
+      } catch {
+        // Clipboard unavailable
+      }
+    }
+  };
 
   const formatPodiumName = (fullName: string) => {
     const parts = fullName.trim().split(/\s+/);
@@ -359,192 +374,309 @@ function LeagueContent() {
           </button>
         </div>
 
-        {/* Refined Top 3 Podium Cards */}
-        <section className="mb-6">
-          <div className="grid grid-cols-3 gap-2.5 sm:gap-3.5 items-end max-w-xl mx-auto">
-            {/* 2nd Place */}
-            {top3[1] && (
-              <div className="bg-white border border-zinc-200/80 border-t-2 border-t-zinc-300 rounded-2xl p-3 sm:p-4 shadow-sm flex flex-col items-center text-center">
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-2">
-                  <Medal className="w-3 h-3 text-zinc-400" />
-                  <span>2nd</span>
-                </span>
-                {top3[1].photoURL ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img src={top3[1].photoURL} alt={top3[1].name} className="h-11 w-11 rounded-full object-cover ring-2 ring-zinc-200 mb-2.5" />
-                ) : (
-                  <div className={`h-11 w-11 rounded-full bg-gradient-to-br ${top3[1].avatarColor} text-white font-semibold text-xs flex items-center justify-center ring-2 ring-zinc-200 mb-2.5`}>
-                    {top3[1].initials}
-                  </div>
-                )}
-                <div className="text-xs sm:text-sm font-semibold text-zinc-900 leading-tight truncate w-full">
-                  {formatPodiumName(top3[1].name)}
-                </div>
-                <div className="text-[11px] text-zinc-400 truncate w-full mt-0.5">
-                  {top3[1].city}
-                </div>
-                <div className="mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-zinc-700 tabular-nums">
-                  <Zap className="h-3 w-3 text-amber-500 fill-amber-500" />
-                  <span>{top3[1].xp} XP</span>
-                </div>
-              </div>
-            )}
+        {/* Loading State, Empty State, or Real Leaderboard */}
+        {isLoadingMembers ? (
+          <section className="mb-6 space-y-3" aria-label="Loading leaderboard">
+            <div className="grid grid-cols-3 gap-2.5 sm:gap-3.5 max-w-xl mx-auto">
+              {[0, 1, 2].map((i) => (
+                <div
+                  key={i}
+                  className={`h-36 rounded-2xl bg-white border border-zinc-200/80 animate-pulse ${i === 1 ? '-mt-2 h-40' : ''}`}
+                />
+              ))}
+            </div>
+            <div className="space-y-2 pt-2">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="h-14 rounded-2xl bg-white border border-zinc-200/80 animate-pulse" />
+              ))}
+            </div>
+          </section>
+        ) : unifiedList.length === 0 ? (
+          <section className="mb-6 rounded-2xl bg-white border border-zinc-200/80 p-8 text-center shadow-2xs">
+            <div className="w-11 h-11 rounded-2xl bg-zinc-100 text-zinc-500 flex items-center justify-center mx-auto mb-3">
+              <ActiveTierIcon className="w-5 h-5" />
+            </div>
+            <h3 className="text-base font-bold text-zinc-900">
+              No learners in {activeTierConfig.englishName} yet
+            </h3>
+            <p className="text-xs sm:text-sm text-zinc-500 mt-1 max-w-sm mx-auto">
+              Complete a lesson or practice session to claim the #1 spot in this division.
+            </p>
+            <Link
+              href="/practice"
+              className="mt-4 inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl font-semibold text-xs transition"
+            >
+              <span>Start Practicing</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </section>
+        ) : (
+          <>
+            {/* Refined Top Podium Cards (Only renders real users that exist) */}
+            {top3.length > 0 && (
+              <section className="mb-6">
+                <div
+                  className={
+                    top3.length === 1
+                      ? 'grid grid-cols-1 max-w-[210px] mx-auto'
+                      : top3.length === 2
+                      ? 'grid grid-cols-2 gap-3 max-w-sm mx-auto items-end'
+                      : 'grid grid-cols-3 gap-2.5 sm:gap-3.5 items-end max-w-xl mx-auto'
+                  }
+                >
+                  {(top3.length === 3
+                    ? [
+                        { player: top3[1], place: 2 as const },
+                        { player: top3[0], place: 1 as const },
+                        { player: top3[2], place: 3 as const },
+                      ]
+                    : top3.map((player, idx) => ({
+                        player,
+                        place: (idx + 1) as 1 | 2 | 3,
+                      }))
+                  ).map(({ player, place }) => {
+                    const isFirst = place === 1;
+                    const isSecond = place === 2;
+                    const borderTopClass = isFirst
+                      ? 'border-t-amber-400'
+                      : isSecond
+                      ? 'border-t-zinc-300'
+                      : 'border-t-amber-700/60';
+                    const ringClass = isFirst
+                      ? 'ring-amber-400/70'
+                      : isSecond
+                      ? 'ring-zinc-200'
+                      : 'ring-amber-700/30';
+                    const avatarSize = isFirst ? 'h-13 w-13 text-sm' : 'h-11 w-11 text-xs';
 
-            {/* 1st Place (Center & Slightly Elevated) */}
-            {top3[0] && (
-              <div className="bg-white border border-zinc-200/90 border-t-2 border-t-amber-400 rounded-2xl p-3.5 sm:p-5 shadow-sm flex flex-col items-center text-center -mt-3">
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-600 mb-2">
-                  <Crown className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
-                  <span>1st</span>
-                </span>
-                {top3[0].photoURL ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img src={top3[0].photoURL} alt={top3[0].name} className="h-13 w-13 rounded-full object-cover ring-2 ring-amber-400/70 mb-2.5" />
-                ) : (
-                  <div className={`h-13 w-13 rounded-full bg-gradient-to-br ${top3[0].avatarColor} text-white font-semibold text-sm flex items-center justify-center ring-2 ring-amber-400/70 mb-2.5`}>
-                    {top3[0].initials}
-                  </div>
-                )}
-                <div className="text-xs sm:text-sm font-bold text-zinc-900 leading-tight truncate w-full">
-                  {formatPodiumName(top3[0].name)}
-                </div>
-                <div className="text-[11px] text-zinc-400 truncate w-full mt-0.5">
-                  {top3[0].city}
-                </div>
-                <div className="mt-2.5 inline-flex items-center gap-1 text-xs font-bold text-zinc-900 tabular-nums">
-                  <Zap className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
-                  <span>{top3[0].xp} XP</span>
-                </div>
-              </div>
-            )}
-
-            {/* 3rd Place */}
-            {top3[2] && (
-              <div className="bg-white border border-zinc-200/80 border-t-2 border-t-amber-700/60 rounded-2xl p-3 sm:p-4 shadow-sm flex flex-col items-center text-center">
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-800/70 mb-2">
-                  <Medal className="w-3 h-3 text-amber-700/70" />
-                  <span>3rd</span>
-                </span>
-                {top3[2].photoURL ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img src={top3[2].photoURL} alt={top3[2].name} className="h-11 w-11 rounded-full object-cover ring-2 ring-amber-700/30 mb-2.5" />
-                ) : (
-                  <div className={`h-11 w-11 rounded-full bg-gradient-to-br ${top3[2].avatarColor} text-white font-semibold text-xs flex items-center justify-center ring-2 ring-amber-700/30 mb-2.5`}>
-                    {top3[2].initials}
-                  </div>
-                )}
-                <div className="text-xs sm:text-sm font-semibold text-zinc-900 leading-tight truncate w-full">
-                  {formatPodiumName(top3[2].name)}
-                </div>
-                <div className="text-[11px] text-zinc-400 truncate w-full mt-0.5">
-                  {top3[2].city}
-                </div>
-                <div className="mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-zinc-700 tabular-nums">
-                  <Zap className="h-3 w-3 text-amber-500 fill-amber-500" />
-                  <span>{top3[2].xp} XP</span>
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* Promotion & Demotion Zone Header */}
-        <div className="flex items-center justify-between text-xs font-semibold text-zinc-500 px-1 mb-2.5">
-          <div className="flex items-center gap-1 text-emerald-700">
-            <ChevronUp className="h-3.5 w-3.5" />
-            <span>{activeTier === 'Deimantas' ? 'Top 3 Champions' : 'Top 3 Promoted'}</span>
-          </div>
-          <div className="flex items-center gap-1 text-rose-500">
-            <ChevronDown className="h-3.5 w-3.5" />
-            <span>{activeTier === 'Geležis' ? 'Starter Division' : 'Bottom 5 Demoted'}</span>
-          </div>
-        </div>
-
-        {/* Learner Cohort List (Starting cleanly from Rank 4) */}
-        <div className="space-y-1.5">
-          {listCompetitors.map((item) => {
-            const isUserRow =
-              item.isCurrentUser ||
-              item.isUser ||
-              Boolean(user?.uid && item.id === `firestore_${user.uid}`) ||
-              Boolean(user?.displayName && item.name === user.displayName) ||
-              Boolean(user?.email && item.name === user.email.split('@')[0]);
-            const isDemotion = activeTier !== 'Geležis' && item.rank >= 26;
-
-            return (
-              <div
-                key={item.id}
-                className={`flex items-center justify-between px-3.5 py-3 rounded-2xl border transition-all ${
-                  isUserRow
-                    ? 'bg-emerald-50/60 border-emerald-300/80'
-                    : isDemotion
-                    ? 'bg-white border-rose-200/60 hover:bg-rose-50/20'
-                    : 'bg-white border-zinc-200/80 hover:border-zinc-300'
-                }`}
-              >
-                {/* Left: Dynamic Rank, Avatar, Name, City */}
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-6 text-center shrink-0">
-                    <span className="text-xs font-semibold text-zinc-400 tabular-nums">
-                      {item.rank}
-                    </span>
-                  </div>
-
-                  {/* Avatar */}
-                  <div className="relative shrink-0">
-                    {item.photoURL ? (
-                      /* eslint-disable-next-line @next/next/no-img-element */
-                      <img src={item.photoURL} alt={item.name} className="h-9 w-9 rounded-full object-cover" />
-                    ) : (
-                      <div className={`h-9 w-9 rounded-full bg-gradient-to-br ${item.avatarColor} text-white font-semibold text-xs flex items-center justify-center`}>
-                        {item.initials}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className={`text-sm font-semibold truncate ${isUserRow ? 'text-emerald-950' : 'text-zinc-900'}`}>
-                        {item.name}
-                      </span>
-                      {isUserRow && (
-                        <span className="text-[10px] font-bold bg-emerald-600 text-white px-1.5 py-0.5 rounded-md">
-                          You
+                    return (
+                      <div
+                        key={player.id}
+                        className={`bg-white border border-zinc-200/80 border-t-2 ${borderTopClass} rounded-2xl ${
+                          isFirst ? 'p-3.5 sm:p-5' : 'p-3 sm:p-4'
+                        } ${
+                          isFirst && top3.length === 3 ? '-mt-3' : ''
+                        } shadow-sm flex flex-col items-center text-center`}
+                      >
+                        <span
+                          className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider mb-2 ${
+                            isFirst
+                              ? 'text-amber-600'
+                              : isSecond
+                              ? 'text-zinc-400'
+                              : 'text-amber-800/70'
+                          }`}
+                        >
+                          {isFirst ? (
+                            <Crown className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
+                          ) : (
+                            <Medal
+                              className={`w-3 h-3 ${
+                                isSecond ? 'text-zinc-400' : 'text-amber-700/70'
+                              }`}
+                            />
+                          )}
+                          <span>{isFirst ? '1st' : isSecond ? '2nd' : '3rd'}</span>
                         </span>
-                      )}
-                    </div>
 
-                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-zinc-400 mt-0.5">
-                      <span className="truncate">{item.city}</span>
-                      <span>•</span>
-                      <span className="inline-flex items-center gap-0.5 text-zinc-500 tabular-nums">
-                        <Flame className="h-3 w-3 text-orange-500 shrink-0" />
-                        {item.streak}d
-                      </span>
-                    </div>
-                  </div>
+                        {player.photoURL ? (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={player.photoURL}
+                            alt={player.name}
+                            className={`${avatarSize} rounded-full object-cover ring-2 ${ringClass} mb-2.5`}
+                          />
+                        ) : (
+                          <div
+                            className={`${avatarSize} rounded-full bg-gradient-to-br ${player.avatarColor} text-white font-semibold flex items-center justify-center ring-2 ${ringClass} mb-2.5`}
+                          >
+                            {player.initials}
+                          </div>
+                        )}
+
+                        <div
+                          className={`text-xs sm:text-sm ${
+                            isFirst ? 'font-bold' : 'font-semibold'
+                          } text-zinc-900 leading-tight truncate w-full`}
+                        >
+                          {formatPodiumName(player.name)}
+                        </div>
+
+                        {player.city && (
+                          <div className="text-[11px] text-zinc-400 truncate w-full mt-0.5">
+                            {player.city}
+                          </div>
+                        )}
+
+                        <div
+                          className={`mt-2.5 inline-flex items-center gap-1 text-xs ${
+                            isFirst ? 'font-bold text-zinc-900' : 'font-semibold text-zinc-700'
+                          } tabular-nums`}
+                        >
+                          <Zap
+                            className={`${
+                              isFirst ? 'h-3.5 w-3.5' : 'h-3 w-3'
+                            } text-amber-500 fill-amber-500`}
+                          />
+                          <span>{player.xp} XP</span>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
+              </section>
+            )}
 
-                {/* Right: Demotion Tag & Tabular XP */}
-                <div className="flex items-center gap-2 shrink-0">
-                  {isDemotion && (
-                    <span className="hidden sm:inline text-[10px] font-semibold uppercase tracking-wider text-rose-600 bg-rose-50 border border-rose-200/80 px-2 py-0.5 rounded-lg">
-                      Demoted
-                    </span>
-                  )}
-
-                  <div className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-zinc-800 tabular-nums">
-                    <Zap className="h-3.5 w-3.5 text-amber-500 fill-amber-500 shrink-0" />
-                    <span>{item.xp} XP</span>
-                  </div>
+            {/* Promotion & Demotion Zone Header */}
+            {listCompetitors.length > 0 && (
+              <div className="flex items-center justify-between text-xs font-semibold text-zinc-500 px-1 mb-2.5">
+                <div className="flex items-center gap-1 text-emerald-700">
+                  <ChevronUp className="h-3.5 w-3.5" />
+                  <span>{activeTier === 'Deimantas' ? 'Top 3 Champions' : 'Top 3 Promoted'}</span>
+                </div>
+                <div className="flex items-center gap-1 text-rose-500">
+                  <ChevronDown className="h-3.5 w-3.5" />
+                  <span>
+                    {activeTier === 'Geležis'
+                      ? 'Starter Division'
+                      : unifiedList.length >= 10
+                      ? 'Bottom 5 Demoted'
+                      : `${unifiedList.length} Learners`}
+                  </span>
                 </div>
               </div>
-            );
-          })}
-        </div>
+            )}
+
+            {/* Learner Cohort List (Starting cleanly from Rank 4) */}
+            {listCompetitors.length > 0 && (
+              <div className="space-y-1.5">
+                {listCompetitors.map((item) => {
+                  const isUserRow =
+                    item.isCurrentUser ||
+                    item.isUser ||
+                    Boolean(user?.uid && (item.uid === user.uid || item.id === user.uid));
+                  const isDemotion =
+                    activeTier !== 'Geležis' &&
+                    unifiedList.length >= 10 &&
+                    item.rank > unifiedList.length - 5;
+
+                  return (
+                    <div
+                      key={item.id}
+                      className={`flex items-center justify-between px-3.5 py-3 rounded-2xl border transition-all ${
+                        isUserRow
+                          ? 'bg-emerald-50/60 border-emerald-300/80'
+                          : isDemotion
+                          ? 'bg-white border-rose-200/60 hover:bg-rose-50/20'
+                          : 'bg-white border-zinc-200/80 hover:border-zinc-300'
+                      }`}
+                    >
+                      {/* Left: Dynamic Rank, Avatar, Name, Optional City & Streak */}
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-6 text-center shrink-0">
+                          <span className="text-xs font-semibold text-zinc-400 tabular-nums">
+                            {item.rank}
+                          </span>
+                        </div>
+
+                        {/* Avatar */}
+                        <div className="relative shrink-0">
+                          {item.photoURL ? (
+                            /* eslint-disable-next-line @next/next/no-img-element */
+                            <img src={item.photoURL} alt={item.name} className="h-9 w-9 rounded-full object-cover" />
+                          ) : (
+                            <div className={`h-9 w-9 rounded-full bg-gradient-to-br ${item.avatarColor} text-white font-semibold text-xs flex items-center justify-center`}>
+                              {item.initials}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className={`text-sm font-semibold truncate ${isUserRow ? 'text-emerald-950' : 'text-zinc-900'}`}>
+                              {item.name}
+                            </span>
+                            {isUserRow && (
+                              <span className="text-[10px] font-bold bg-emerald-600 text-white px-1.5 py-0.5 rounded-md">
+                                You
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-1.5 text-[11px] font-medium text-zinc-400 mt-0.5">
+                            {item.city && (
+                              <>
+                                <span className="truncate">{item.city}</span>
+                                <span>•</span>
+                              </>
+                            )}
+                            <span className="inline-flex items-center gap-0.5 text-zinc-500 tabular-nums">
+                              <Flame className="h-3 w-3 text-orange-500 shrink-0" />
+                              {item.streak}d
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Right: Demotion Tag & Tabular XP */}
+                      <div className="flex items-center gap-2 shrink-0">
+                        {isDemotion && (
+                          <span className="hidden sm:inline text-[10px] font-semibold uppercase tracking-wider text-rose-600 bg-rose-50 border border-rose-200/80 px-2 py-0.5 rounded-lg">
+                            Demoted
+                          </span>
+                        )}
+
+                        <div className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-zinc-800 tabular-nums">
+                          <Zap className="h-3.5 w-3.5 text-amber-500 fill-amber-500 shrink-0" />
+                          <span>{item.xp} XP</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
+
+        {/* Invite Friends Card when fewer than 10 real users are in the league */}
+        {!isLoadingMembers && unifiedList.length < 10 && (
+          <div className="mt-5 rounded-2xl bg-white border border-zinc-200/80 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5 shadow-2xs">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 shrink-0 mt-0.5">
+                <Users className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-sm font-semibold text-zinc-900">
+                  Invite friends to fill the league
+                </h3>
+                <p className="text-xs text-zinc-500 mt-0.5">
+                  Share LabasApp with friends learning Lithuanian and compete together on the weekly leaderboard.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleShareInvite}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-zinc-900 text-xs font-semibold transition cursor-pointer shrink-0"
+            >
+              {shareCopied ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>Link copied</span>
+                </>
+              ) : (
+                <>
+                  <Share2 className="h-3.5 w-3.5" />
+                  <span>Share LabasApp</span>
+                </>
+              )}
+            </button>
+          </div>
+        )}
 
         {/* Motivation Card */}
-        <div className="mt-6 rounded-2xl bg-zinc-900 p-5 text-white shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div className="mt-5 rounded-2xl bg-zinc-900 p-5 text-white shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-sm sm:text-base font-bold">Want to rank higher?</h3>
             <p className="text-xs text-zinc-400 mt-0.5">
@@ -565,11 +697,13 @@ function LeagueContent() {
       <div className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] md:bottom-5 left-0 right-0 z-30 max-w-3xl mx-auto px-4 pointer-events-none">
         <div className="pointer-events-auto bg-[#0E1114]/95 backdrop-blur-md text-white border border-white/10 rounded-2xl px-4 py-2.5 shadow-xl flex items-center justify-between gap-3">
           <div className="min-w-0 flex items-center gap-2 text-xs sm:text-sm font-semibold tabular-nums truncate">
-            <span className="text-zinc-300">Rank #{userRank}</span>
+            <span className="text-zinc-300">
+              {userRank !== null ? `Rank #${userRank}` : isViewingUserTier ? 'Unranked' : TIER_SHORT_LABELS[userAssignedTier]}
+            </span>
             <span className="text-zinc-600">•</span>
             <span className="text-white">You</span>
             <span className="text-zinc-600">•</span>
-            <span className="text-emerald-400">{currentUser.xp} XP</span>
+            <span className="text-emerald-400">{currentUserXp} XP</span>
           </div>
 
           <Link
