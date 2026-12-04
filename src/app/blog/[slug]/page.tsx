@@ -95,7 +95,7 @@ export default async function BlogPostPage({ params }: PageProps) {
         <div className="mt-16 p-8 rounded-2xl bg-gradient-to-r from-emerald-950/40 to-teal-900/20 border border-emerald-500/30 text-center">
           <h3 className="text-xl font-bold text-white mb-2">Ready to Master Lithuanian?</h3>
           <p className="text-slate-300 text-sm mb-6 max-w-lg mx-auto">
-            Try interactive gamified lessons and practice with Leonas AI instantly with zero bloat.
+            Try interactive gamified lessons and practice with Aistė instantly with zero bloat.
           </p>
           <Link
             href="/"

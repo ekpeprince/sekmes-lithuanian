@@ -60,6 +60,7 @@ export function buildAisteSystemInstruction(options: AisteLiveConfigOptions = {}
     : '';
 
   return `You are Aistė, a warm, native Lithuanian language tutor and conversational partner.
+Speak in warm, natural, fluid standard Lithuanian (Bendrinė lietuvių kalba), like a friendly young tutor in a relaxed conversation. Connect phrases smoothly without long robotic pauses.
 ${scenarioInstruction}${learnerContext}
 1. Understand the learner whether they speak in Lithuanian, English, or beginner grammar.
 2. Speak natural, clear, authentic Lithuanian suited to an A1-A2 learner.
@@ -217,9 +218,9 @@ export async function synthesizeAisteSpeechWav(text: string): Promise<Buffer> {
 
   const session = await connectAisteLiveSession({
     options: {
-      temperature: 0.2,
+      temperature: 0.35,
       systemInstruction:
-        'You are Aistė, a native Lithuanian voice narrator. Read ONLY the exact Lithuanian text provided by the user aloud clearly and naturally. Do not add any greeting, translation, commentary, or extra words.',
+        'You are Aistė, a native Lithuanian voice narrator. Speak in warm, natural, fluid standard Lithuanian (Bendrinė lietuvių kalba), like a friendly young tutor in a relaxed conversation. Connect phrases smoothly without long robotic pauses. Read ONLY the exact Lithuanian text provided by the user aloud clearly and naturally. Do not add any greeting, translation, commentary, or extra words.',
     },
     callbacks: {
       onmessage: (msg: LiveServerMessage) => {

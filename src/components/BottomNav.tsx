@@ -21,7 +21,7 @@ export const BOTTOM_NAV_ITEMS: NavItem[] = [
   },
   {
     href: '/tutor',
-    label: 'Leonas AI',
+    label: 'Aistė',
     icon: Sparkles,
     matches: (pathname: string) => pathname.startsWith('/tutor'),
   },

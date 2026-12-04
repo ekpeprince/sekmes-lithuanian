@@ -115,17 +115,17 @@ export const Navbar: React.FC = () => {
               <Bell className="h-5 w-5" />
             </button>
 
-            {/* Native Speaker Voice (Leonas) */}
+            {/* Native Speaker Voice (Aistė) */}
             <button
               type="button"
               onClick={() => {
-                sounds.speak('Labas, aš esu Leonas!');
+                sounds.speak('Labas, aš esu Aistė!');
               }}
-              title="Native Speaker Voice: Leonas (Male). Click to test audio."
+              title="Native Speaker Voice: Aistė. Click to test audio."
               className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-300 text-xs font-bold text-slate-700 hover:text-emerald-700 transition-all cursor-pointer shadow-2xs active:scale-95"
             >
-              <span className="text-sm">👨</span>
-              <span>Leonas</span>
+              <span className="text-sm">👩</span>
+              <span>Aistė</span>
             </button>
 
             {/* $LABAS Token & Perks Portal for Traders & Learners */}

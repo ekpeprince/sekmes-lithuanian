@@ -23,7 +23,7 @@ export const metadata: Metadata = {
     template: '%s • LabasApp',
   },
   description:
-    'Learn Lithuanian online with gamified lessons, AI speaking tutor Leonas, noun cases, native audio, and essential vocabulary for global learners.',
+    'Learn Lithuanian online with gamified lessons, AI speaking tutor Aistė, noun cases, native audio, and essential vocabulary for global learners.',
   keywords: [
     // Language Learning & Courses
     'learn Lithuanian',

@@ -234,7 +234,7 @@ export default function TokenPortalPage() {
                 01
               </span>
               <div>
-                <strong className="text-slate-900">Proof-of-Learning Ingestion:</strong> Students earn $LABASCOIN automatically by completing Lithuanian lessons and Leonas AI pronunciation drills. Conversion rate: 100 XP = 1.00 $LABAS, sponsored gasless on Stellar.
+                <strong className="text-slate-900">Proof-of-Learning Ingestion:</strong> Students earn $LABASCOIN automatically by completing Lithuanian lessons and Aistė pronunciation drills. Conversion rate: 100 XP = 1.00 $LABAS, sponsored gasless on Stellar.
               </div>
             </div>
 

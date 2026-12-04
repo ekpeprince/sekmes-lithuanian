@@ -83,8 +83,8 @@ export const AI_RIVALS: AIRival[] = [
     maxDelayMs: 7000,
   },
   {
-    id: 'bot-leonas',
-    name: 'Mokytojas Leonas',
+    id: 'bot-aiste',
+    name: 'Mokytoja Aistė',
     city: 'Senamiestis',
     avatar: '🦉',
     tagline: 'Native Lithuanian teacher. Rarely misses!',

@@ -1,4 +1,4 @@
-// Persistent Long-Term Memory for AI Lithuanian Tutor (Leonas)
+// Persistent Long-Term Memory for AI Lithuanian Tutor (Aistė)
 
 export interface TutorMemory {
   learnerName?: string;
@@ -17,7 +17,7 @@ export const DEFAULT_TUTOR_MEMORY: TutorMemory = {
   recentTopics: [],
   lastSessionDate: undefined,
   totalSessions: 0,
-  tutorName: 'Leonas',
+  tutorName: 'Aistė',
 };
 
 const STORAGE_KEY = 'sekmes_tutor_memory_v1';
@@ -28,7 +28,7 @@ export function getTutorMemory(): TutorMemory {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_TUTOR_MEMORY;
     const parsed = JSON.parse(raw);
-    return { ...DEFAULT_TUTOR_MEMORY, ...parsed, tutorName: 'Leonas' };
+    return { ...DEFAULT_TUTOR_MEMORY, ...parsed, tutorName: 'Aistė' };
   } catch {
     return DEFAULT_TUTOR_MEMORY;
   }

@@ -114,7 +114,7 @@ export default async function BlogIndexPage() {
 
         {/* Bottom Banner */}
         <div className="mt-16 p-8 rounded-2xl bg-gradient-to-r from-emerald-950/40 to-teal-900/20 border border-emerald-500/30 text-center">
-          <h2 className="text-xl font-bold text-white mb-2">Practice Speaking with Leonas AI</h2>
+          <h2 className="text-xl font-bold text-white mb-2">Practice Speaking with Aistė</h2>
           <p className="text-slate-300 text-sm mb-6 max-w-md mx-auto">
             Reading about Lithuanian is great—speaking it with instant AI pronunciation feedback makes it stick.
           </p>
@@ -122,7 +122,7 @@ export default async function BlogIndexPage() {
             href="/tutor"
             className="inline-block bg-emerald-500 text-slate-950 font-bold px-6 py-3 rounded-xl hover:bg-emerald-400 transition shadow-lg shadow-emerald-500/20"
           >
-            Chat with Leonas AI
+            Chat with Aistė
           </Link>
         </div>
       </div>

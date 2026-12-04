@@ -16,7 +16,7 @@ const DESKTOP_NAV_ITEMS = [
   },
   {
     href: '/tutor',
-    label: 'Leonas AI',
+    label: 'Aistė',
     icon: Sparkles,
     matches: (pathname: string) => pathname.startsWith('/tutor'),
   },

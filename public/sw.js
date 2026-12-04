@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'labasapp-sw-v11';
+const CACHE_VERSION = 'labasapp-sw-v12';
 const CACHE_STATIC = `labasapp-static-${CACHE_VERSION}`;
 const CACHE_AUDIO = `labasapp-audio-${CACHE_VERSION}`;
 
