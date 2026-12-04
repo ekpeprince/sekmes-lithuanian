@@ -24,9 +24,16 @@ export const Navbar: React.FC = () => {
     return null;
   }
 
+  // Hide global top navigation bar on mobile when user is on Aistė chat view (/tutor)
+  const isTutorView = pathname.startsWith('/tutor');
+
   return (
     <>
-      <header className="sticky top-0 z-40 w-full border-b-2 border-slate-200 bg-white/95 backdrop-blur-md">
+      <header
+        className={`sticky top-0 z-40 w-full border-b-2 border-slate-200 bg-white/95 backdrop-blur-md ${
+          isTutorView ? 'hidden md:flex' : 'flex'
+        }`}
+      >
         <div className="flex items-center justify-between w-full px-3 py-2 max-w-7xl mx-auto">
           {/* Logo & Brand */}
           <Link href="/" className="flex items-center gap-2.5 group select-none shrink-0">

@@ -32,6 +32,21 @@ function getCurrentTimeStr(): string {
   return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
+function migrateLegacyTutorMessage(m: TutorMessage): TutorMessage {
+  const isLegacyAssistant = m.sender !== 'user';
+  if (!isLegacyAssistant) return m;
+  return {
+    ...m,
+    sender: 'aiste',
+    text: typeof m.text === 'string'
+      ? m.text.replace(/Aš esu Leonas\b/g, 'Aš esu Aistė').replace(/\bLeonas\b/g, 'Aistė')
+      : m.text,
+    translation: typeof m.translation === 'string'
+      ? m.translation.replace(/I'm Leonas\b/g, "I'm Aistė").replace(/\bLeonas\b/g, 'Aistė')
+      : m.translation,
+  };
+}
+
 export function getSessions(): TutorSession[] {
   if (typeof window === 'undefined') return [];
   try {
@@ -40,10 +55,17 @@ export function getSessions(): TutorSession[] {
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) {
       const activeId = getActiveSessionId();
-      const filtered = parsed.filter((s: TutorSession) => {
-        const hasUserMsg = s.messages && s.messages.some((m) => m.sender === 'user');
-        return hasUserMsg || s.id === activeId;
-      });
+      const filtered = parsed
+        .filter((s: TutorSession) => {
+          const hasUserMsg = s.messages && s.messages.some((m) => m.sender === 'user');
+          return hasUserMsg || s.id === activeId;
+        })
+        .map((s: TutorSession) => ({
+          ...s,
+          messages: Array.isArray(s.messages)
+            ? s.messages.map(migrateLegacyTutorMessage)
+            : [],
+        }));
       return filtered.sort((a, b) => b.updatedAt - a.updatedAt);
     }
     return [];

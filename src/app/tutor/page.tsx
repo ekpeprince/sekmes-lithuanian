@@ -26,6 +26,8 @@ import {
   History,
   Search,
   PhoneCall,
+  MoreHorizontal,
+  ChevronDown,
 } from 'lucide-react';
 import { sounds } from '@/lib/audio';
 import { AisteLiveCallModal } from '@/components/AisteLiveCallModal';
@@ -350,11 +352,14 @@ export default function TutorPage() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const scenarioDropdownRef = useRef<HTMLDivElement>(null);
+  const mobileScenarioDropdownRef = useRef<HTMLDivElement>(null);
+  const mobileMenuRef = useRef<HTMLDivElement>(null);
 
   // UI modal and dropdown states
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [isLiveCallOpen, setIsLiveCallOpen] = useState(false);
   const [scenarioDropdownOpen, setScenarioDropdownOpen] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [expandedTips, setExpandedTips] = useState<Record<string, boolean>>({});
 
   const toggleTip = (msgId: string) => {
@@ -363,11 +368,14 @@ export default function TutorPage() {
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (
-        scenarioDropdownRef.current &&
-        !scenarioDropdownRef.current.contains(event.target as Node)
-      ) {
+      const target = event.target as Node;
+      const inDesktopScenario = scenarioDropdownRef.current?.contains(target);
+      const inMobileScenario = mobileScenarioDropdownRef.current?.contains(target);
+      if (!inDesktopScenario && !inMobileScenario) {
         setScenarioDropdownOpen(false);
+      }
+      if (mobileMenuRef.current && !mobileMenuRef.current.contains(target)) {
+        setIsMobileMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -923,32 +931,224 @@ export default function TutorPage() {
     return matchTitle || matchMessages;
   });
 
+  const sessionPoints = messages.filter((m) => m.role === 'user').length * 10;
+  const activeScenarioLabel =
+    scenario === 'custom'
+      ? customTopic.split('(')[0].trim()
+      : currentScenario.title.replace(/^✨\s*/, '');
+
   return (
-    <div className="flex flex-col h-[calc(100dvh-57px)] md:h-[calc(100vh-65px)] pb-16 md:pb-0 max-w-4xl w-full mx-auto overflow-hidden bg-slate-50 relative select-none">
-      {/* 1. Sub-Header Scenario Dock */}
-      <header className="sticky top-0 w-full px-3 sm:px-4 py-2 bg-slate-50/80 border-b border-slate-200/80 flex items-center justify-between backdrop-blur-md shadow-2xs z-30 shrink-0">
+    <div className="flex flex-col h-[100dvh] md:h-[calc(100vh-65px)] pb-16 md:pb-0 max-w-4xl w-full mx-auto overflow-hidden bg-slate-50 relative select-none">
+      {/* 1A. Clean 56px Mobile Header (< md) */}
+      <header className="sticky top-0 w-full h-14 px-4 flex md:hidden items-center justify-between gap-2 bg-white/95 backdrop-blur-md border-b border-zinc-200/80 z-30 shrink-0">
+        {/* Left: Minimal Topic Selector (clean typography, no sparkle icon, no truncation) */}
+        <div className="relative min-w-0" ref={mobileScenarioDropdownRef}>
+          <button
+            type="button"
+            onClick={() => {
+              setIsMobileMenuOpen(false);
+              setScenarioDropdownOpen((prev) => !prev);
+            }}
+            className="inline-flex items-center gap-1 py-1.5 pr-1 rounded-lg text-sm font-semibold tracking-tight text-zinc-900 hover:text-zinc-700 active:opacity-75 transition cursor-pointer whitespace-nowrap"
+            aria-expanded={scenarioDropdownOpen}
+            aria-haspopup="true"
+          >
+            <span>{activeScenarioLabel}</span>
+            <ChevronDown
+              className={`w-4 h-4 text-zinc-400 shrink-0 transition-transform duration-150 ${
+                scenarioDropdownOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+
+          {scenarioDropdownOpen && (
+            <div className="absolute top-full left-0 mt-1.5 w-[min(19rem,calc(100vw-2rem))] rounded-2xl bg-white border border-zinc-200 shadow-xl p-2 z-50 animate-in fade-in zoom-in-95 duration-150">
+              <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                Choose Scenario
+              </div>
+              <div className="space-y-1">
+                {SCENARIOS.map((sc) => {
+                  const Icon = sc.icon;
+                  const isSelected = sc.id === scenario;
+                  return (
+                    <button
+                      key={sc.id}
+                      type="button"
+                      onClick={() => {
+                        handleSelectScenario(sc.id);
+                        setScenarioDropdownOpen(false);
+                      }}
+                      className={`w-full flex items-center justify-between p-2 rounded-xl text-left transition cursor-pointer ${
+                        isSelected
+                          ? 'bg-emerald-50 text-emerald-950 font-semibold border border-emerald-200/80'
+                          : 'hover:bg-zinc-50 text-zinc-700'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className={`w-8 h-8 rounded-xl bg-gradient-to-br ${sc.color} text-white flex items-center justify-center shrink-0 shadow-xs`}>
+                          <Icon className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold truncate">{sc.title.replace(/^✨\s*/, '')}</div>
+                          <div className="text-[10px] text-zinc-400 truncate">{sc.subtitle}</div>
+                        </div>
+                      </div>
+                      {isSelected && <Check className="w-4 h-4 text-emerald-600 shrink-0 ml-2" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Right: Refined Live Pill + New Chat (+) + More (⋯) */}
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              sounds.playClick();
+              setIsMobileMenuOpen(false);
+              setIsLiveCallOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-zinc-900 hover:bg-zinc-800 active:scale-95 text-white text-xs font-semibold transition cursor-pointer shrink-0"
+            title="Live Voice Call with Aistė"
+          >
+            <PhoneCall className="w-3.5 h-3.5 text-emerald-400" />
+            <span>Live</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setIsMobileMenuOpen(false);
+              handleNewChat();
+            }}
+            className="w-8 h-8 rounded-full bg-zinc-100 hover:bg-zinc-200/80 active:scale-95 text-zinc-700 flex items-center justify-center transition cursor-pointer shrink-0"
+            title="New Chat"
+            aria-label="New Chat"
+          >
+            <Plus className="w-4 h-4 stroke-[2.25]" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setScenarioDropdownOpen(false);
+              setSessionsList(getSessions());
+              setIsMobileMenuOpen(true);
+            }}
+            className="w-8 h-8 rounded-full bg-zinc-100 hover:bg-zinc-200/80 active:scale-95 text-zinc-700 flex items-center justify-center transition cursor-pointer shrink-0"
+            title="More options"
+            aria-label="More options"
+            aria-expanded={isMobileMenuOpen}
+            aria-haspopup="dialog"
+          >
+            <MoreHorizontal className="w-4 h-4" />
+          </button>
+        </div>
+      </header>
+
+      {/* Mobile Bottom Sheet for More Menu (Chat History, Session Points, Tutor Settings) */}
+      {isMobileMenuOpen && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center md:hidden">
+          <div
+            className="fixed inset-0 bg-black/50 backdrop-blur-xs animate-in fade-in duration-150"
+            onClick={() => setIsMobileMenuOpen(false)}
+            aria-hidden="true"
+          />
+          <div
+            ref={mobileMenuRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Tutor options"
+            className="relative w-full max-w-md bg-white rounded-t-3xl border-t border-zinc-200 shadow-2xl px-4 pt-3 pb-8 z-10 animate-in slide-in-from-bottom duration-200"
+          >
+            {/* Grab Handle */}
+            <div className="w-10 h-1 rounded-full bg-zinc-300 mx-auto mb-4" />
+
+            <div className="space-y-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  setSessionsList(getSessions());
+                  setIsHistoryDrawerOpen(true);
+                }}
+                className="w-full flex items-center justify-between px-3.5 py-3 rounded-2xl text-sm font-semibold text-zinc-900 hover:bg-zinc-100/80 active:bg-zinc-100 transition cursor-pointer"
+              >
+                <span className="flex items-center gap-3">
+                  <span className="w-9 h-9 rounded-xl bg-zinc-100 text-zinc-700 flex items-center justify-center">
+                    <History className="w-4 h-4" />
+                  </span>
+                  <span>Chat History</span>
+                </span>
+                {savedHistoryCount > 0 && (
+                  <span className="min-w-[22px] h-5.5 px-2 bg-zinc-900 text-white text-xs font-bold rounded-full flex items-center justify-center">
+                    {savedHistoryCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  setIsMemoryModalOpen(true);
+                }}
+                className="w-full flex items-center justify-between px-3.5 py-3 rounded-2xl text-sm font-semibold text-zinc-900 hover:bg-zinc-100/80 active:bg-zinc-100 transition cursor-pointer"
+              >
+                <span className="flex items-center gap-3">
+                  <span className="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
+                    <Brain className="w-4 h-4" />
+                  </span>
+                  <span>Session Points</span>
+                </span>
+                <span className="text-xs font-bold text-purple-700 bg-purple-50 border border-purple-200/70 px-2.5 py-1 rounded-full whitespace-nowrap">
+                  {sessionPoints} pts
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  setIsSettingsModalOpen(true);
+                }}
+                className="w-full flex items-center justify-between px-3.5 py-3 rounded-2xl text-sm font-semibold text-zinc-900 hover:bg-zinc-100/80 active:bg-zinc-100 transition cursor-pointer"
+              >
+                <span className="flex items-center gap-3">
+                  <span className="w-9 h-9 rounded-xl bg-zinc-100 text-zinc-700 flex items-center justify-center">
+                    <Settings className="w-4 h-4" />
+                  </span>
+                  <span>Tutor Settings</span>
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 1B. Desktop Sub-Header Scenario Dock (md and up) */}
+      <header className="sticky top-0 w-full px-4 py-2 bg-slate-50/80 border-b border-slate-200/80 hidden md:flex items-center justify-between backdrop-blur-md shadow-2xs z-30 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           {/* Scenario Switcher Dropdown Trigger */}
           <div className="relative shrink-0" ref={scenarioDropdownRef}>
             <button
               type="button"
               onClick={() => setScenarioDropdownOpen((prev) => !prev)}
-              className="btn-tactile bg-white hover:bg-slate-50 text-slate-800 border border-slate-200/90 font-bold text-xs px-2.5 sm:px-3 py-1.5 rounded-full flex items-center gap-1.5 transition active:scale-95 cursor-pointer shadow-2xs"
+              className="btn-tactile bg-white hover:bg-slate-50 text-slate-800 border border-slate-200/90 font-bold text-xs px-3 py-1.5 rounded-full flex items-center gap-1.5 transition active:scale-95 cursor-pointer shadow-2xs"
               aria-expanded={scenarioDropdownOpen}
               aria-haspopup="true"
             >
               <currentScenario.icon className="w-3.5 h-3.5 text-slate-700 shrink-0" />
-              <span className="truncate max-w-[105px] xs:max-w-[130px] sm:max-w-[190px]">
-                {scenario === 'custom'
-                  ? customTopic.split('(')[0].trim()
-                  : currentScenario.title.replace(/^✨\s*/, '')}
-              </span>
+              <span className="truncate max-w-[190px]">{activeScenarioLabel}</span>
               <span className="text-slate-400 text-[10px] leading-none shrink-0 ml-0.5">▾</span>
             </button>
 
             {/* Dropdown Popover */}
             {scenarioDropdownOpen && (
-              <div className="absolute top-full left-0 mt-1.5 w-72 sm:w-80 rounded-2xl bg-white border-2 border-slate-200 shadow-xl p-2 z-50 animate-in fade-in zoom-in-95 duration-150">
+              <div className="absolute top-full left-0 mt-1.5 w-80 rounded-2xl bg-white border-2 border-slate-200 shadow-xl p-2 z-50 animate-in fade-in zoom-in-95 duration-150">
                 <div className="px-2 py-1 text-[10px] font-black uppercase tracking-wider text-slate-400">
                   Choose Scenario
                 </div>
@@ -992,21 +1192,21 @@ export default function TutorPage() {
           <button
             type="button"
             onClick={handleNewChat}
-            className="btn-tactile bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-black text-xs px-2.5 sm:px-3 py-1.5 rounded-full flex items-center gap-1 transition cursor-pointer shadow-xs shrink-0"
+            className="btn-tactile bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-black text-xs px-3 py-1.5 rounded-full flex items-center gap-1 transition cursor-pointer shadow-xs shrink-0"
             title="Start new chat (+ New Chat)"
           >
             <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-            <span className="hidden xs:inline sm:inline text-xs tracking-tight">+ New Chat</span>
+            <span className="text-xs tracking-tight">+ New Chat</span>
           </button>
 
-          {/* Live Voice Call with Aistė (Gemini 3.8 Live) */}
+          {/* Live Voice Call with Aistė */}
           <button
             type="button"
             onClick={() => {
               sounds.playClick();
               setIsLiveCallOpen(true);
             }}
-            className="btn-tactile bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 active:scale-95 text-slate-950 font-black text-xs px-2.5 sm:px-3 py-1.5 rounded-full flex items-center gap-1.5 transition cursor-pointer shadow-xs shrink-0"
+            className="btn-tactile bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 active:scale-95 text-slate-950 font-black text-xs px-3 py-1.5 rounded-full flex items-center gap-1.5 transition cursor-pointer shadow-xs shrink-0"
             title="Live Lithuanian Voice Call with Aistė"
           >
             <PhoneCall className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -1015,7 +1215,7 @@ export default function TutorPage() {
         </div>
 
         {/* Right side: History Drawer + Scenario Progress / Fluency Score chip + Settings gear icon */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           {/* History Drawer Trigger */}
           <button
             type="button"
@@ -1039,11 +1239,11 @@ export default function TutorPage() {
           <button
             type="button"
             onClick={() => setIsMemoryModalOpen(true)}
-            className="bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200/80 font-black text-xs px-2.5 py-1 rounded-full flex items-center gap-1 transition active:scale-95 cursor-pointer shadow-2xs"
+            className="bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200/80 font-black text-xs px-2.5 py-1 rounded-full flex items-center gap-1 whitespace-nowrap transition active:scale-95 cursor-pointer shadow-2xs"
             title="Fluency Score & Aistė's Memory"
           >
-            <Brain className="w-3.5 h-3.5 text-purple-600" />
-            <span>{messages.filter((m) => m.role === 'user').length * 10} pts</span>
+            <Brain className="w-3.5 h-3.5 text-purple-600 shrink-0" />
+            <span>{sessionPoints} pts</span>
           </button>
 
           {/* Settings Modal Button */}
