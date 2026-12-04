@@ -10,8 +10,8 @@ import {
 
 export const runtime = 'nodejs';
 
-export const XP_PER_LABAS_TOKEN = 100;
-export const MIN_CLAIMABLE_XP = 500;
+const XP_PER_LABAS_TOKEN = 100;
+const MIN_CLAIMABLE_XP = 500;
 const CLAIM_LOCK_TTL_MS = 60 * 1000;
 const CLAIM_COOLDOWN_MS = 10 * 1000;
 

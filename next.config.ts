@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ['@google-cloud/speech'],
+  outputFileTracingIncludes: {
+    '/api/tutor/live': ['./public/audio/aiste_24k.pcm'],
+  },
   experimental: {
     cpus: 1,
   },

@@ -25,8 +25,10 @@ import {
   Plus,
   History,
   Search,
+  PhoneCall,
 } from 'lucide-react';
 import { sounds } from '@/lib/audio';
+import { AisteLiveCallModal } from '@/components/AisteLiveCallModal';
 import { useGame } from '@/context/GameContext';
 import { useActiveTimer } from '@/hooks/useActiveTimer';
 import {
@@ -351,6 +353,7 @@ export default function TutorPage() {
 
   // UI modal and dropdown states
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
+  const [isLiveCallOpen, setIsLiveCallOpen] = useState(false);
   const [scenarioDropdownOpen, setScenarioDropdownOpen] = useState(false);
   const [expandedTips, setExpandedTips] = useState<Record<string, boolean>>({});
 
@@ -821,6 +824,66 @@ export default function TutorPage() {
     }
   };
 
+  // Append spoken turns from Aistė Live Call into active chat history
+  const handleLiveTurnCommitted = ({
+    userText,
+    assistantText,
+  }: {
+    userText?: string;
+    assistantText?: string;
+  }) => {
+    const appended: Message[] = [];
+    if (userText) {
+      appended.push({
+        id: createMessageId('live-usr'),
+        role: 'user',
+        textLt: userText,
+        timestamp: getCurrentTimestamp(),
+      });
+    }
+    if (assistantText) {
+      appended.push({
+        id: createMessageId('live-ast'),
+        role: 'assistant',
+        textLt: assistantText,
+        timestamp: getCurrentTimestamp(),
+      });
+    }
+    if (appended.length === 0) return;
+
+    setMessages((prev) => {
+      const next = [...prev, ...appended];
+      const currentSessionId = activeSessionId || getActiveSessionId();
+      if (currentSessionId) {
+        const stored = getSession(currentSessionId);
+        const isDefaultTitle =
+          !stored?.title ||
+          stored.title === 'New Conversation' ||
+          stored.title === 'Naujas pokalbis';
+        const sessionTitle =
+          isDefaultTitle && userText
+            ? userText.length > 32
+              ? `${userText.slice(0, 32)}...`
+              : userText
+            : stored?.title || 'Live Call with Aistė';
+
+        saveSession({
+          id: currentSessionId,
+          title: sessionTitle,
+          createdAt: stored?.createdAt || getTimestampNow(),
+          updatedAt: getTimestampNow(),
+          messages: convertToTutorMessages(next),
+        });
+        setSessionsList(getSessions());
+      }
+      return next;
+    });
+
+    if (userText) {
+      recordVoiceDrill(5, `live_call_${scenario}`);
+    }
+  };
+
   // Remove a single memory fact
   const handleRemoveFact = (factIndex: number) => {
     const updatedFacts = memory.facts.filter((_, i) => i !== factIndex);
@@ -934,6 +997,20 @@ export default function TutorPage() {
           >
             <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
             <span className="hidden xs:inline sm:inline text-xs tracking-tight">+ New Chat</span>
+          </button>
+
+          {/* Live Voice Call with Aistė (Gemini 3.8 Live) */}
+          <button
+            type="button"
+            onClick={() => {
+              sounds.playClick();
+              setIsLiveCallOpen(true);
+            }}
+            className="btn-tactile bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 active:scale-95 text-slate-950 font-black text-xs px-2.5 sm:px-3 py-1.5 rounded-full flex items-center gap-1.5 transition cursor-pointer shadow-xs shrink-0"
+            title="Live Lithuanian Voice Call with Aistė (Gemini 3.8 Live)"
+          >
+            <PhoneCall className="w-3.5 h-3.5 stroke-[2.5]" />
+            <span className="text-xs tracking-tight">Live Call</span>
           </button>
         </div>
 
@@ -1807,6 +1884,22 @@ export default function TutorPage() {
           </aside>
         </div>
       )}
+
+      {/* 5. Live Voice Call Modal (Aistė • Gemini 3.8 Live) */}
+      <AisteLiveCallModal
+        isOpen={isLiveCallOpen}
+        onClose={() => setIsLiveCallOpen(false)}
+        scenario={scenario}
+        scenarioTitle={
+          scenario === 'custom'
+            ? customTopic
+            : currentScenario.title.replace(/^✨\s*/, '')
+        }
+        customTopic={customTopic}
+        customRole={customRole}
+        learnerMemory={formatTutorMemoryPrompt(memory)}
+        onTurnCommitted={handleLiveTurnCommitted}
+      />
     </div>
   );
 }

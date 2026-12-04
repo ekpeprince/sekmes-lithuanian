@@ -40,8 +40,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# audio test files
+# audio test & raw source files
 *.mp3
+*.m4a
 aciu_*.mp3
 test_*.js
 
