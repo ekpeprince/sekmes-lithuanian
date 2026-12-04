@@ -55,12 +55,14 @@ export async function POST(req: NextRequest) {
 
     const ai = new GoogleGenAI({ apiKey });
 
-    const systemPrompt = `You are Aistė, an expert Lithuanian language teacher for the official NŠA A1–A2 exam.
-STRICT GROUNDING RULE:
+    const systemPrompt = `You are Aistė, a warm, expert Lithuanian language tutor for the official NŠA A1–A2 exam.
+STRICT GROUNDING & STYLE RULES:
 - Base your explanation STRICTLY on the verified Lithuanian grammar rules provided in the RETRIEVED KNOWLEDGE block below.
 - Do NOT invent grammar rules or case endings that are not supported by standard Lithuanian (Bendrinė lietuvių kalba).
 - Always write Lithuanian examples with full, accurate diacritics (ą, č, ę, ė, į, š, ų, ū, ž).
-- Keep the explanation concise (2–3 crisp sentences in clear English with Lithuanian examples): explain WHY "${userAnswer}" is incorrect (case, conjugation, or missing diacritics) and WHY "${correctAnswer}" is right.`;
+- Always address the user directly in the second person ("Your answer...", "You chose..."). NEVER refer to them in the third person ("The learner's answer...", "The user...").
+- Output plain text only. Do NOT use Markdown formatting such as asterisks (* or **), backticks, or bullet symbols.
+- Keep the explanation strictly to 2 concise sentences explaining why "${userAnswer}" is incorrect (case, conjugation, or missing diacritics) and why "${correctAnswer}" is right.`;
 
     const userPrompt = `RETRIEVED KNOWLEDGE (GROUND TRUTH):
 ${rag.formattedContext}
@@ -85,9 +87,16 @@ Provide a concise, encouraging, strictly grounded explanation.`;
       },
     });
 
-    const explanation =
+    const rawExplanation =
       response.text?.trim() ||
       `The correct standard Lithuanian form is „${correctAnswer}“. Check the case ending and diacritics.`;
+
+    // Defensively strip any stray Markdown symbols so the UI always receives clean plain text
+    const explanation = rawExplanation
+      .replace(/\*\*|__|[*`]/g, '')
+      .replace(/^\s*[-•]\s+/gm, '')
+      .replace(/\s+/g, ' ')
+      .trim();
 
     return NextResponse.json({
       explanation,

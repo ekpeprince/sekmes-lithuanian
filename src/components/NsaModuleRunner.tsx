@@ -236,7 +236,7 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
         )}
 
         {/* Body */}
-        <div className="p-4 sm:p-6 overflow-y-auto flex-1">
+        <div className="p-4 sm:p-6 pb-8 overflow-y-auto flex-1">
           {finished ? (
             <div className="py-4 text-center">
               <div
@@ -453,7 +453,7 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                         <div className="space-y-1.5">
                           <div className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-emerald-700">
                             <Sparkles className="w-3 h-3" />
-                            <span>NŠA Grammar Grounding</span>
+                            <span>Aistė&apos;s Note</span>
                           </div>
                           <p className="text-xs text-slate-800 leading-relaxed whitespace-pre-line">
                             {ragExplanation}
