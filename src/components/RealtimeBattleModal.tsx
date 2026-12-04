@@ -15,6 +15,9 @@ import {
   MessageCircle,
   ArrowRight,
   Bell,
+  Swords,
+  KeyRound,
+  ChevronRight,
 } from 'lucide-react';
 import { sounds } from '@/lib/audio';
 import { haptics } from '@/lib/haptics';
@@ -971,22 +974,22 @@ export const RealtimeBattleModal: React.FC<RealtimeBattleModalProps> = ({
         )}
 
         {/* Top Modal Bar */}
-        <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-amber-500/20 text-amber-900 text-sm">
-              ⚔️
+        <div className="px-5 py-4 bg-white border-b border-slate-200/80 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+              <Swords className="w-4 h-4" />
             </span>
-            <span className="text-xs font-black uppercase tracking-wider text-slate-800">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 truncate">
               {phase === 'select_mode' || phase === 'mode_select'
-                ? `1V1 BATTLE ARENA • ${tierName}`
-                : `1V1 LIVE BATTLE ROOM ${roomId ? `• #${roomId.toUpperCase()}` : ''}`}
+                ? `1v1 Battle • ${tierName}`
+                : `1v1 Live Room ${roomId ? `• #${roomId.toUpperCase()}` : ''}`}
             </span>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full hover:bg-slate-200 text-slate-500 flex items-center justify-center transition cursor-pointer"
+            className="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center transition cursor-pointer shrink-0"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
@@ -995,7 +998,7 @@ export const RealtimeBattleModal: React.FC<RealtimeBattleModalProps> = ({
 
         {/* Host Join Banner Alert (Step 2: 🎉 [Guest Name] has joined the match!) */}
         {hostJoinBanner && (
-          <div className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white px-4 py-2.5 text-xs font-black flex items-center justify-center gap-2 shadow-sm animate-in slide-in-from-top duration-200">
+          <div className="bg-emerald-600 text-white px-4 py-2.5 text-xs font-semibold flex items-center justify-center gap-2 shadow-sm animate-in slide-in-from-top duration-200">
             <span>{hostJoinBanner}</span>
           </div>
         )}
@@ -1004,129 +1007,114 @@ export const RealtimeBattleModal: React.FC<RealtimeBattleModalProps> = ({
         {/* 0. BATTLE MODE SELECTOR (Battle Launcher Modal) */}
         {/* ============================================================== */}
         {(phase === 'select_mode' || phase === 'mode_select') && (
-          <div className="p-5 sm:p-6 flex flex-col gap-4">
-            <div className="text-center mb-1">
-              <h3 className="text-lg sm:text-xl font-black text-slate-900">
+          <div className="p-5 sm:p-6 bg-slate-50/40 flex flex-col gap-5">
+            <div className="text-center">
+              <h3 className="text-xl font-bold tracking-tight text-slate-900">
                 Choose Battle Mode
               </h3>
-              <p className="text-xs text-slate-500 font-medium mt-0.5">
-                5 rapid rounds of Lithuanian vocabulary. Answer fast for maximum XP!
+              <p className="text-sm text-slate-500 mt-1">
+                5 rapid rounds of Lithuanian vocabulary.
               </p>
             </div>
 
             <div className="space-y-3">
-              {/* CARD 1: ⚡ Quick Match */}
-              <div
+              {/* CARD 1: Quick Match */}
+              <button
+                type="button"
                 onClick={handleSelectQuickMatch}
-                className="group rounded-2xl border-2 border-slate-200 hover:border-amber-400 bg-white hover:bg-amber-50/30 p-3.5 sm:p-4 transition-all duration-150 hover:shadow-md cursor-pointer flex items-center justify-between gap-3 text-left"
+                className="w-full group rounded-2xl bg-white border border-slate-200/80 hover:border-emerald-500/40 p-4 transition-all cursor-pointer flex items-center justify-between gap-3 text-left shadow-2xs hover:shadow-sm"
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 text-white shadow-sm text-xl group-hover:scale-105 transition-transform">
-                    ⚡
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                    <Zap className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h4 className="text-sm font-black text-slate-800 group-hover:text-amber-600 transition-colors">
-                        Quick Match
-                      </h4>
-                      <span className="text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">
-                        Instant
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-500 font-medium mt-0.5">
-                      Instant matchmaking with a league competitor in your current division.
+                    <h4 className="text-sm font-semibold text-slate-900">
+                      Quick Match
+                    </h4>
+                    <p className="text-xs text-slate-500 mt-0.5 leading-snug">
+                      Match with a league rival right now.
                     </p>
                   </div>
                 </div>
-                <div className="h-8 w-8 rounded-xl bg-slate-100 group-hover:bg-amber-500 group-hover:text-white text-slate-400 flex items-center justify-center shrink-0 transition-colors">
-                  <ArrowRight className="w-4 h-4" />
-                </div>
-              </div>
+                <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-600 group-hover:translate-x-0.5 transition-all shrink-0" />
+              </button>
 
-              {/* CARD 2: ➕ Challenge a Friend (Create Room) */}
-              <div
+              {/* CARD 2: Challenge a Friend */}
+              <button
+                type="button"
                 onClick={handleCreateRoom}
-                className="group rounded-2xl border-2 border-slate-200 hover:border-emerald-400 bg-white hover:bg-emerald-50/30 p-3.5 sm:p-4 transition-all duration-150 hover:shadow-md cursor-pointer flex items-center justify-between gap-3 text-left"
+                className="w-full group rounded-2xl bg-white border border-slate-200/80 hover:border-emerald-500/40 p-4 transition-all cursor-pointer flex items-center justify-between gap-3 text-left shadow-2xs hover:shadow-sm"
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm text-xl group-hover:scale-105 transition-transform">
-                    ➕
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                    <Users className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h4 className="text-sm font-black text-slate-800 group-hover:text-emerald-700 transition-colors">
-                        Challenge a Friend
-                      </h4>
-                      <span className="text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
-                        Create Room
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-500 font-medium mt-0.5">
-                      Generate a private room ID, share invite on WhatsApp, and wait for your friend.
+                    <h4 className="text-sm font-semibold text-slate-900">
+                      Challenge a Friend
+                    </h4>
+                    <p className="text-xs text-slate-500 mt-0.5 leading-snug">
+                      Create a private room and share the link.
                     </p>
                   </div>
                 </div>
-                <div className="h-8 w-8 rounded-xl bg-slate-100 group-hover:bg-emerald-500 group-hover:text-white text-slate-400 flex items-center justify-center shrink-0 transition-colors">
-                  <ArrowRight className="w-4 h-4" />
-                </div>
-              </div>
+                <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-600 group-hover:translate-x-0.5 transition-all shrink-0" />
+              </button>
 
-              {/* CARD 3: 🔑 Join Friend's Room */}
-              <div className="rounded-2xl border-2 border-slate-200 bg-slate-50/80 p-3.5 sm:p-4 text-left shadow-2xs">
-                <div className="flex items-center gap-3 mb-2.5">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-rose-600 text-white shadow-sm text-xl">
-                    🔑
+              {/* CARD 3: Join Friend's Room */}
+              <div className="rounded-2xl bg-white border border-slate-200/80 hover:border-emerald-500/40 p-4 transition-all text-left shadow-2xs">
+                <div className="flex items-center gap-3.5">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
+                    <KeyRound className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h4 className="text-sm font-black text-slate-800">
-                        Join Friend&apos;s Room
-                      </h4>
-                      <span className="text-[10px] font-black uppercase tracking-wider bg-orange-100 text-orange-800 px-2 py-0.5 rounded-full">
-                        Direct
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-500 font-medium mt-0.5">
-                      Have a friend&apos;s 6-character room code? Enter it below.
+                    <h4 className="text-sm font-semibold text-slate-900">
+                      Join Friend&apos;s Room
+                    </h4>
+                    <p className="text-xs text-slate-500 mt-0.5 leading-snug">
+                      Enter a 6-character room code.
                     </p>
                   </div>
                 </div>
 
-                <div className="space-y-2 mt-3">
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={manualCodeInput}
-                      onChange={(e) => {
-                        setManualCodeInput(e.target.value.replace(/^#+/, '').replace(/\s+/g, '').toUpperCase());
-                        setCodeError(null);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') handleJoinWithCode();
-                      }}
-                      placeholder="ENTER CODE (e.g. TFYS5I)"
-                      maxLength={12}
-                      className="flex-1 px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-amber-500 focus:outline-hidden text-xs sm:text-sm font-mono font-black text-slate-800 uppercase tracking-wider placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:text-slate-400 bg-white shadow-2xs"
-                    />
-                    <button
-                      type="button"
-                      onClick={handlePasteCode}
-                      className="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs uppercase tracking-wider transition cursor-pointer shrink-0"
-                    >
-                      PASTE
-                    </button>
+                <div className="space-y-2 mt-3.5">
+                  <div className="flex items-center gap-2 w-full">
+                    <div className="relative flex-1 min-w-0">
+                      <input
+                        type="text"
+                        value={manualCodeInput}
+                        onChange={(e) => {
+                          setManualCodeInput(e.target.value.replace(/^#+/, '').replace(/\s+/g, '').toUpperCase());
+                          setCodeError(null);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') handleJoinWithCode();
+                        }}
+                        placeholder="6-digit code"
+                        maxLength={12}
+                        className="w-full min-w-0 h-11 pl-3.5 pr-16 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 focus:outline-none text-sm font-mono font-semibold text-slate-900 uppercase tracking-wider placeholder:font-sans placeholder:font-normal placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-400 bg-slate-50/50 focus:bg-white transition-all"
+                      />
+                      <button
+                        type="button"
+                        onClick={handlePasteCode}
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 active:scale-95 transition cursor-pointer"
+                      >
+                        Paste
+                      </button>
+                    </div>
                     <button
                       type="button"
                       onClick={handleJoinWithCode}
                       disabled={!manualCodeInput.trim() || isJoiningWithCode}
-                      className="py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-95 disabled:opacity-50 disabled:pointer-events-none text-white font-black text-xs uppercase tracking-wider transition shadow-sm cursor-pointer shrink-0"
+                      className="h-11 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 disabled:opacity-45 disabled:pointer-events-none text-white font-semibold text-sm transition cursor-pointer shrink-0"
                     >
-                      {isJoiningWithCode ? '...' : 'JOIN'}
+                      {isJoiningWithCode ? '...' : 'Join'}
                     </button>
                   </div>
 
                   {codeError && (
-                    <p className="text-xs text-rose-600 font-bold flex items-center gap-1 animate-in fade-in">
+                    <p className="text-xs text-rose-600 font-medium flex items-center gap-1.5 animate-in fade-in">
                       <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                       <span>{codeError}</span>
                     </p>
