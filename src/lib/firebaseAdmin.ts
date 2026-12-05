@@ -1,19 +1,14 @@
 import { initializeApp, getApps, cert, applicationDefault, type App } from 'firebase-admin/app';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
+import { getAuth, type Auth } from 'firebase-admin/auth';
 
 let adminApp: App | null = null;
 let adminDb: Firestore | null = null;
+let adminAuth: Auth | null = null;
 let initAttempted = false;
 
-/**
- * Lazily initializes the Firebase Admin SDK on the server for Firestore Vector Search.
- * Supports:
- * 1. `FIREBASE_SERVICE_ACCOUNT_KEY` (JSON string or base64-encoded JSON)
- * 2. `FIREBASE_PROJECT_ID` + `FIREBASE_CLIENT_EMAIL` + `FIREBASE_PRIVATE_KEY`
- * 3. `GOOGLE_APPLICATION_CREDENTIALS` / GCP Application Default Credentials
- */
-export function getAdminFirestore(): Firestore | null {
-  if (adminDb) return adminDb;
+function ensureAdminApp(): App | null {
+  if (adminApp) return adminApp;
   if (initAttempted) return null;
   initAttempted = true;
 
@@ -50,11 +45,25 @@ export function getAdminFirestore(): Firestore | null {
         return null;
       }
     }
-
-    adminDb = getFirestore(adminApp);
-    return adminDb;
+    return adminApp;
   } catch (err) {
     console.warn('[FIREBASE_ADMIN_INIT_NOTICE]:', (err as Error)?.message || err);
     return null;
   }
+}
+
+export function getAdminFirestore(): Firestore | null {
+  if (adminDb) return adminDb;
+  const app = ensureAdminApp();
+  if (!app) return null;
+  adminDb = getFirestore(app);
+  return adminDb;
+}
+
+export function getAdminAuth(): Auth | null {
+  if (adminAuth) return adminAuth;
+  const app = ensureAdminApp();
+  if (!app) return null;
+  adminAuth = getAuth(app);
+  return adminAuth;
 }

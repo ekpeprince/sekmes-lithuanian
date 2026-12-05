@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import confetti from 'canvas-confetti';
 import {
   Wallet,
@@ -20,6 +21,8 @@ import {
   RotateCcw,
   MessageCircle,
   Sparkles,
+  Trash2,
+  FileText,
 } from 'lucide-react';
 import { useGame } from '@/context/GameContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -599,13 +602,18 @@ export const ProfileDashboard: React.FC = () => {
     setStellarWallet,
     applyXpClaim,
   } = useGame();
-  const { user } = useAuth();
+  const { user, deleteAccount } = useAuth();
 
   const [showWalletModal, setShowWalletModal] = useState(false);
   const [showPerksModal, setShowPerksModal] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showNotificationModal, setShowNotificationModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteSuccess, setDeleteSuccess] = useState(false);
 
   const [walletInput, setWalletInput] = useState(progress.stellarPublicKey || '');
   const [walletInputError, setWalletInputError] = useState<string | null>(null);
@@ -998,6 +1006,55 @@ export const ProfileDashboard: React.FC = () => {
           </span>
           <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
         </a>
+
+        {/* 4. Legal & Account Management (App Store & Google Play Compliance) */}
+        <section
+          aria-label="Account & Legal"
+          className="rounded-2xl bg-white border border-slate-200/90 p-4 space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-600">
+            <div className="flex items-center gap-3">
+              <Link
+                href="/privacy"
+                className="inline-flex items-center gap-1 hover:text-emerald-600 transition-colors"
+              >
+                <ShieldCheck className="h-3.5 w-3.5 text-slate-400" />
+                <span>Privacy Policy</span>
+              </Link>
+              <span className="text-slate-300">•</span>
+              <Link
+                href="/terms"
+                className="inline-flex items-center gap-1 hover:text-emerald-600 transition-colors"
+              >
+                <FileText className="h-3.5 w-3.5 text-slate-400" />
+                <span>Terms of Service</span>
+              </Link>
+            </div>
+
+            {user && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteConfirmText('');
+                  setDeleteError(null);
+                  setDeleteSuccess(false);
+                  setShowDeleteModal(true);
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-600 hover:text-rose-700 transition-colors cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Delete Account</span>
+              </button>
+            )}
+          </div>
+
+          {deleteSuccess && (
+            <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-800 flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+              <span>Your account and all cloud progress have been permanently deleted.</span>
+            </div>
+          )}
+        </section>
       </div>
 
       {/* Stellar Wallet Modal */}
@@ -1051,10 +1108,124 @@ export const ProfileDashboard: React.FC = () => {
                     setShowSettingsModal(false);
                   }
                 }}
-                className="w-full rounded-xl border border-rose-200 py-2.5 px-4 font-bold text-rose-600 hover:bg-rose-50 text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="w-full rounded-xl border border-amber-200 py-2.5 px-4 font-bold text-amber-700 hover:bg-amber-50 text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <RotateCcw className="h-4 w-4" />
-                <span>Reset All Progress</span>
+                <span>Reset Local Progress</span>
+              </button>
+
+              {user && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowSettingsModal(false);
+                    setDeleteConfirmText('');
+                    setDeleteError(null);
+                    setDeleteSuccess(false);
+                    setShowDeleteModal(true);
+                  }}
+                  className="w-full rounded-xl border border-rose-200 bg-rose-50/60 py-2.5 px-4 font-bold text-rose-600 hover:bg-rose-100/70 text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  <span>Delete Account Permanently</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Permanent Account Deletion Modal (Apple Guideline 5.1.1(v) & Google Play) */}
+      {showDeleteModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-3xl bg-white border border-slate-200 p-6 shadow-2xl relative">
+            <button
+              type="button"
+              disabled={isDeletingAccount}
+              onClick={() => setShowDeleteModal(false)}
+              className="absolute top-4 right-4 p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-40"
+              aria-label="Close delete account dialog"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <div className="flex items-center gap-3 mb-3">
+              <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-black text-slate-900">Delete Account</h3>
+                <p className="text-xs text-slate-500">This action is permanent and cannot be undone.</p>
+              </div>
+            </div>
+
+            <p className="text-xs text-slate-600 leading-relaxed mb-4">
+              Deleting your account permanently removes your Firebase Authentication login and all Firestore records (NŠA curriculum progress, XP, streaks, speaking exam attempts, and profile data).
+            </p>
+
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">
+              Type <span className="font-mono text-rose-600">DELETE</span> to confirm
+            </label>
+            <input
+              type="text"
+              value={deleteConfirmText}
+              disabled={isDeletingAccount}
+              onChange={(e) => setDeleteConfirmText(e.target.value)}
+              placeholder="DELETE"
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500/30 focus:border-rose-500 mb-3"
+            />
+
+            {deleteError && (
+              <div className="mb-3 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs font-semibold text-amber-900 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>{deleteError}</span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={isDeletingAccount}
+                onClick={() => setShowDeleteModal(false)}
+                className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer disabled:opacity-40"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeletingAccount || deleteConfirmText.trim().toUpperCase() !== 'DELETE'}
+                onClick={async () => {
+                  setIsDeletingAccount(true);
+                  setDeleteError(null);
+                  try {
+                    await deleteAccount();
+                    resetProgress();
+                    setShowDeleteModal(false);
+                    setDeleteSuccess(true);
+                  } catch (err) {
+                    const e = err as { code?: string; message?: string };
+                    if (e?.code === 'auth/requires-recent-login') {
+                      setDeleteError('Please sign out and sign back in once, then tap Delete Account again.');
+                    } else {
+                      setDeleteError(e?.message || 'Could not delete account. Please try again.');
+                    }
+                  } finally {
+                    setIsDeletingAccount(false);
+                  }
+                }}
+                className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {isDeletingAccount ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Deleting...</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Permanently Delete</span>
+                  </>
+                )}
               </button>
             </div>
           </div>

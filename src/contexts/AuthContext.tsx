@@ -5,23 +5,28 @@ import {
   User,
   onAuthStateChanged,
   signInWithPopup,
+  OAuthProvider,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   signOut as firebaseSignOut,
   sendPasswordResetEmail,
   updateProfile,
+  deleteUser,
 } from 'firebase/auth';
-import { auth, googleProvider, isFirebaseConfigured } from '@/lib/firebase';
+import { collection, deleteDoc, doc, getDocs } from 'firebase/firestore';
+import { auth, db, googleProvider, isFirebaseConfigured } from '@/lib/firebase';
 
 interface AuthContextType {
   user: User | null;
   loading: boolean;
   isConfigured: boolean;
   signInWithGoogle: () => Promise<void>;
+  signInWithApple: () => Promise<void>;
   signInWithEmail: (email: string, pass: string) => Promise<void>;
   signUpWithEmail: (email: string, pass: string, displayName?: string) => Promise<void>;
   signOut: () => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;
+  deleteAccount: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -29,10 +34,12 @@ const AuthContext = createContext<AuthContextType>({
   loading: true,
   isConfigured: false,
   signInWithGoogle: async () => {},
+  signInWithApple: async () => {},
   signInWithEmail: async () => {},
   signUpWithEmail: async () => {},
   signOut: async () => {},
   sendPasswordReset: async () => {},
+  deleteAccount: async () => {},
 });
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -57,6 +64,75 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       throw new Error('Firebase credentials are not configured in .env.local yet.');
     }
     await signInWithPopup(auth, googleProvider);
+  };
+
+  const signInWithApple = async () => {
+    if (!auth || !isFirebaseConfigured) {
+      throw new Error('Firebase credentials are not configured in .env.local yet.');
+    }
+    const appleProvider = new OAuthProvider('apple.com');
+    appleProvider.addScope('email');
+    appleProvider.addScope('name');
+    await signInWithPopup(auth, appleProvider);
+  };
+
+  const deleteAccount = async () => {
+    if (!auth?.currentUser || !isFirebaseConfigured) {
+      throw new Error('You must be signed in to delete your account.');
+    }
+
+    const currentUser = auth.currentUser;
+    const uid = currentUser.uid;
+    const idToken = await currentUser.getIdToken(true);
+
+    // 1. Prefer server-side Admin SDK recursive Firestore + Auth deletion
+    const res = await fetch('/api/account/delete', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${idToken}`,
+      },
+    });
+
+    if (res.ok) {
+      if (typeof window !== 'undefined') {
+        try {
+          window.localStorage.clear();
+        } catch {
+          // Ignore storage clear errors
+        }
+      }
+      await firebaseSignOut(auth).catch(() => {});
+      setUser(null);
+      return;
+    }
+
+    const payload = await res.json().catch(() => ({}));
+
+    // 2. Fallback to client-side Firestore + Auth deletion if Admin SDK is not configured locally
+    if (payload?.fallbackToClient && db) {
+      const subcollections = ['curriculumProgress', 'examAttempts', 'mistakes', 'history'];
+      for (const sub of subcollections) {
+        try {
+          const subSnap = await getDocs(collection(db, 'users', uid, sub));
+          await Promise.all(subSnap.docs.map((d) => deleteDoc(d.ref)));
+        } catch {
+          // Subcollection may not exist or be immutable
+        }
+      }
+      await deleteDoc(doc(db, 'users', uid));
+      await deleteUser(currentUser);
+      if (typeof window !== 'undefined') {
+        try {
+          window.localStorage.clear();
+        } catch {
+          // Ignore storage clear errors
+        }
+      }
+      setUser(null);
+      return;
+    }
+
+    throw new Error(payload?.error || 'Could not permanently delete account. Please try again.');
   };
 
   const signInWithEmail = async (email: string, pass: string) => {
@@ -97,10 +173,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         loading,
         isConfigured: isFirebaseConfigured,
         signInWithGoogle,
+        signInWithApple,
         signInWithEmail,
         signUpWithEmail,
         signOut,
         sendPasswordReset,
+        deleteAccount,
       }}
     >
       {children}

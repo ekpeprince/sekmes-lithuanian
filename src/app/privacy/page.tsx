@@ -4,13 +4,16 @@ import { ArrowLeft, ShieldCheck } from 'lucide-react';
 
 export const metadata = {
   title: 'Privacy Policy • LabasApp',
-  description: 'Privacy Policy and Data Protection standards for LabasApp.',
+  description: 'Privacy Policy, Microphone Usage, and Account Deletion standards for LabasApp.',
+  alternates: {
+    canonical: 'https://labasapp.com/privacy',
+  },
 };
 
 export default function PrivacyPage() {
   return (
     <div className="min-h-screen bg-slate-50 py-10 px-4 sm:px-6">
-      <div className="max-w-3xl mx-auto bg-white rounded-3xl p-6 sm:p-10 border-2 border-slate-200 shadow-xs">
+      <div className="max-w-3xl mx-auto bg-white rounded-3xl p-6 sm:p-10 border border-slate-200 shadow-xs">
         <Link
           href="/"
           className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-emerald-600 transition-colors mb-6"
@@ -20,12 +23,14 @@ export default function PrivacyPage() {
         </Link>
 
         <div className="flex items-center gap-3 mb-6 pb-4 border-b border-slate-100">
-          <div className="h-12 w-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+          <div className="h-12 w-12 rounded-2xl bg-emerald-50 border border-emerald-200/80 text-emerald-700 flex items-center justify-center shrink-0">
             <ShieldCheck className="h-6 w-6" />
           </div>
           <div>
             <h1 className="text-2xl sm:text-3xl font-black text-slate-900">Privacy Policy</h1>
-            <p className="text-xs text-slate-400 font-semibold">Effective date: October 9, 2026 • LabasApp (labasapp.com)</p>
+            <p className="text-xs text-slate-500 font-semibold">
+              Last updated: December 5, 2026 • LabasApp (https://labasapp.com)
+            </p>
           </div>
         </div>
 
@@ -33,7 +38,11 @@ export default function PrivacyPage() {
           <section>
             <h2 className="text-lg font-extrabold text-slate-900 mb-2">1. Overview</h2>
             <p>
-              Welcome to <strong>LabasApp</strong> (accessible at <a href="https://labasapp.com" className="text-emerald-600 underline">https://labasapp.com</a>). We respect your privacy and are committed to protecting the personal data of our language learners. This Privacy Policy explains what information we collect, how we use it, and your rights.
+              Welcome to <strong>LabasApp</strong> (accessible on iOS, Android, and web at{' '}
+              <a href="https://labasapp.com" className="text-emerald-600 underline">
+                https://labasapp.com
+              </a>
+              ). We respect your privacy and are committed to protecting the personal data of our Lithuanian language learners. This Privacy Policy explains what data we collect, how we use it, and how you can permanently delete your account and data at any time.
             </p>
           </section>
 
@@ -41,47 +50,72 @@ export default function PrivacyPage() {
             <h2 className="text-lg font-extrabold text-slate-900 mb-2">2. Information We Collect</h2>
             <ul className="list-disc pl-5 space-y-1.5">
               <li>
-                <strong>Account Credentials:</strong> When you sign in using Google or email, authentication is managed securely by Google Firebase Authentication. We receive your display name, email address, and profile picture URL. We never store or see your passwords.
+                <strong>Account Information:</strong> When you sign in with Apple, Google, or email, authentication is handled securely by Google Firebase Authentication. Depending on your chosen sign-in provider, we store your user ID, display name, email address (or Apple Private Relay email), and profile photo URL. We never store raw passwords.
               </li>
               <li>
-                <strong>Learning Activity & Progress:</strong> Your completed lessons, streak count, XP points, Amber gems, and mistake review items are stored to track your language progress across devices.
+                <strong>Learning Progress &amp; Exam Records:</strong> Your completed NŠA A1–A2 curriculum nodes, quiz scores, speaking exam scorecards, streak count, XP points, and mistake review items are stored in Google Cloud Firestore to sync your progress across devices.
               </li>
               <li>
-                <strong>Multiplayer & Game Data:</strong> In 1v1 Battle Arena and Amber League rankings, only your chosen nickname, avatar emoji, and score are visible to other players.
+                <strong>Microphone &amp; Voice Audio:</strong> When you use Aistė&apos;s live voice tutor or speaking practice, microphone audio is streamed in real time to Google Gemini AI strictly for speech recognition and conversational responses. LabasApp does not permanently store or sell raw voice recordings.
+              </li>
+              <li>
+                <strong>Leaderboards &amp; Multiplayer:</strong> In weekly League standings and 1v1 Battles, only your display name, optional city, streak, and XP score are shown to other learners.
               </li>
             </ul>
           </section>
 
           <section>
             <h2 className="text-lg font-extrabold text-slate-900 mb-2">3. How We Use Your Information</h2>
-            <p>We use your data solely to provide, personalize, and improve your language learning journey:</p>
             <ul className="list-disc pl-5 space-y-1.5">
-              <li>Syncing your study streak and progress across mobile and desktop.</li>
-              <li>Displaying your ranking in weekly Amber League divisions.</li>
-              <li>Providing personalized grammar suggestions via the AI Tutor.</li>
+              <li>Syncing your NŠA curriculum progress, XP, and daily study streaks across iOS, Android, and web.</li>
+              <li>Providing grounded Lithuanian grammar feedback, writing grading, and live oral exam simulations via Aistė.</li>
+              <li>Operating real-time weekly League rankings and 1v1 vocabulary battles.</li>
             </ul>
           </section>
 
           <section>
-            <h2 className="text-lg font-extrabold text-slate-900 mb-2">4. Third-Party Services</h2>
-            <p>We partner only with industry-leading, privacy-compliant providers:</p>
+            <h2 className="text-lg font-extrabold text-slate-900 mb-2">4. Third-Party Service Providers</h2>
             <ul className="list-disc pl-5 space-y-1.5">
-              <li><strong>Google Firebase:</strong> Secure authentication and encrypted cloud database storage.</li>
-              <li><strong>Google Gemini AI:</strong> Powers conversational practice without retaining personal identifiers.</li>
+              <li>
+                <strong>Google Firebase (Authentication &amp; Cloud Firestore):</strong> Encrypted authentication and cloud database storage.
+              </li>
+              <li>
+                <strong>Google Gemini AI:</strong> Real-time voice tutoring, pronunciation transcription, grammar explanations, and writing rubric evaluation.
+              </li>
+              <li>
+                <strong>Apple &amp; Google OAuth:</strong> Optional federated sign-in providers.
+              </li>
             </ul>
+            <p className="mt-2">We do not sell your personal information or share it with third-party advertisers.</p>
           </section>
 
           <section>
-            <h2 className="text-lg font-extrabold text-slate-900 mb-2">5. Data Retention & Deletion</h2>
+            <h2 className="text-lg font-extrabold text-slate-900 mb-2">5. Data Retention &amp; Permanent Account Deletion</h2>
             <p>
-              Your data is kept as long as your account is active. You may request deletion of your account and all associated study records at any time by contacting us.
+              We retain your account data only while your account remains active. You can permanently delete your account and all associated cloud data directly inside the app at any time:
+            </p>
+            <ol className="list-decimal pl-5 space-y-1 mt-2">
+              <li>Open the <strong>Profile</strong> tab in LabasApp.</li>
+              <li>Tap <strong>Delete Account</strong> (also available under Settings).</li>
+              <li>Type <strong>DELETE</strong> and confirm to immediately and permanently remove your Firebase Authentication record and all Firestore data (curriculum progress, exam attempts, XP, and profile records).</li>
+            </ol>
+            <p className="mt-2">
+              You may also request manual account or data deletion by emailing{' '}
+              <a href="mailto:ekpeprinceesor@gmail.com" className="text-emerald-600 font-bold underline">
+                ekpeprinceesor@gmail.com
+              </a>
+              .
             </p>
           </section>
 
           <section>
             <h2 className="text-lg font-extrabold text-slate-900 mb-2">6. Contact Us</h2>
             <p>
-              If you have any questions or requests regarding your personal data, please contact us at: <a href="mailto:ekpeprinceesor@gmail.com" className="text-emerald-600 font-bold underline">ekpeprinceesor@gmail.com</a>.
+              For any privacy questions or data deletion requests, contact us at:{' '}
+              <a href="mailto:ekpeprinceesor@gmail.com" className="text-emerald-600 font-bold underline">
+                ekpeprinceesor@gmail.com
+              </a>
+              .
             </p>
           </section>
         </div>

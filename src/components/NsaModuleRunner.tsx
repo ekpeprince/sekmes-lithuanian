@@ -29,6 +29,7 @@ import {
 } from '@/data/curriculum-a1-a2';
 import { DiacriticQuickBar } from '@/components/DiacriticQuickBar';
 import { sounds } from '@/lib/audio';
+import { haptics } from '@/lib/haptics';
 
 interface NsaModuleRunnerProps {
   module: NsaModule;
@@ -301,10 +302,14 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
       setComboStreak(nextStreak);
       if (nextStreak >= 3) {
         setComboBonusXp((prev) => prev + 5);
+        haptics.victory();
+      } else {
+        haptics.success();
       }
       sounds.playSuccess();
     } else {
       setComboStreak(0);
+      haptics.error();
       sounds.playError();
       void fetchRagExplanation(answer);
     }

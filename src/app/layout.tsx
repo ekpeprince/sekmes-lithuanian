@@ -7,6 +7,7 @@ import { Navbar } from '@/components/Navbar';
 import { Sidebar } from '@/components/Sidebar';
 import { PwaInstallPrompt } from '@/components/PwaInstallPrompt';
 import { TelemetryTracker } from '@/components/TelemetryTracker';
+import { NativeAppBridge } from '@/components/NativeAppBridge';
 // import { NotificationPermissionPrompt } from '@/components/NotificationPermissionPrompt';
 // import { IosZoomLock } from '@/components/IosZoomLock';
 
@@ -148,6 +149,7 @@ export default function RootLayout({
       <body className={`${plusJakartaSans.variable} font-sans min-h-screen bg-[#f7fafc] text-slate-800 flex flex-col antialiased`}>
         <AuthProvider>
           <GameProvider>
+            <NativeAppBridge />
             <TelemetryTracker />
             {/* Guarded for iOS WebKit stability */}
             {/* <IosZoomLock /> */}

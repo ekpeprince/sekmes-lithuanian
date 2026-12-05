@@ -6,9 +6,16 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "cap:permissions": "node scripts/apply-native-permissions.mjs",
+    "cap:sync": "npx cap sync && node scripts/apply-native-permissions.mjs"
   },
   "dependencies": {
+    "@capacitor/cli": "^9.1.0",
+    "@capacitor/core": "^9.1.0",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/splash-screen": "^9.0.2",
+    "@capacitor/status-bar": "^9.0.2",
     "@google-cloud/speech": "^8.2.0",
     "@google/genai": "^2.27.0",
     "@stellar/stellar-sdk": "^17.4.0",
