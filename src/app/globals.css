@@ -53,11 +53,16 @@ textarea {
   -webkit-text-size-adjust: 100% !important;
 }
 
-/* Safe area insets for iPhone dynamic island, notch, and home bar */
-@supports (padding: env(safe-area-inset-bottom)) {
+/* Safe area insets for Android 16 edge-to-edge, iOS Dynamic Island, notch, and gesture bar */
+@supports (padding: env(safe-area-inset-top)) {
   body {
+    padding-top: env(safe-area-inset-top);
     padding-bottom: env(safe-area-inset-bottom);
   }
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
 }
 
 .pb-safe {

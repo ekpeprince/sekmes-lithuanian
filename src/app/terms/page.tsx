@@ -29,7 +29,7 @@ export default function TermsPage() {
           <div>
             <h1 className="text-2xl sm:text-3xl font-black text-slate-900">Terms of Service</h1>
             <p className="text-xs text-slate-500 font-semibold">
-              Last updated: December 5, 2026 • LabasApp (https://labasapp.com)
+              Last updated: December 5, 2026 • LabasApp by Esor Technology (https://labasapp.com)
             </p>
           </div>
         </div>

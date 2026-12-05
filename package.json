@@ -11,9 +11,11 @@
     "cap:sync": "npx cap sync && node scripts/apply-native-permissions.mjs"
   },
   "dependencies": {
+    "@capacitor/android": "^9.1.0",
     "@capacitor/cli": "^9.1.0",
     "@capacitor/core": "^9.1.0",
     "@capacitor/haptics": "^9.0.0",
+    "@capacitor/ios": "^9.1.0",
     "@capacitor/splash-screen": "^9.0.2",
     "@capacitor/status-bar": "^9.0.2",
     "@google-cloud/speech": "^8.2.0",
@@ -31,6 +33,7 @@
     "web-push": "^3.6.7"
   },
   "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
     "@tailwindcss/postcss": "^4",
     "@types/canvas-confetti": "^1.9.0",
     "@types/node": "^20",

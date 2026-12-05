@@ -29,7 +29,7 @@ export default function PrivacyPage() {
           <div>
             <h1 className="text-2xl sm:text-3xl font-black text-slate-900">Privacy Policy</h1>
             <p className="text-xs text-slate-500 font-semibold">
-              Last updated: December 5, 2026 • LabasApp (https://labasapp.com)
+              Last updated: December 5, 2026 • LabasApp by Esor Technology (https://labasapp.com)
             </p>
           </div>
         </div>
@@ -38,7 +38,7 @@ export default function PrivacyPage() {
           <section>
             <h2 className="text-lg font-extrabold text-slate-900 mb-2">1. Overview</h2>
             <p>
-              Welcome to <strong>LabasApp</strong> (accessible on iOS, Android, and web at{' '}
+              Welcome to <strong>LabasApp</strong>, operated by <strong>Esor Technology</strong> (accessible on iOS, Android, and web at{' '}
               <a href="https://labasapp.com" className="text-emerald-600 underline">
                 https://labasapp.com
               </a>

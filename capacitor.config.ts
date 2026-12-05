@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.labasapp.lithuanian',
+  appId: 'com.esortechnology.labasapp',
   appName: 'LabasApp',
   webDir: 'public',
   server: {
