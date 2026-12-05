@@ -101,8 +101,8 @@ export default function PrivacyPage() {
             </ol>
             <p className="mt-2">
               You may also request manual account or data deletion by emailing{' '}
-              <a href="mailto:ekpeprinceesor@gmail.com" className="text-emerald-600 font-bold underline">
-                ekpeprinceesor@gmail.com
+              <a href="mailto:info@labasapp.com" className="text-emerald-600 font-bold underline">
+                info@labasapp.com
               </a>
               .
             </p>
@@ -112,8 +112,8 @@ export default function PrivacyPage() {
             <h2 className="text-lg font-extrabold text-slate-900 mb-2">6. Contact Us</h2>
             <p>
               For any privacy questions or data deletion requests, contact us at:{' '}
-              <a href="mailto:ekpeprinceesor@gmail.com" className="text-emerald-600 font-bold underline">
-                ekpeprinceesor@gmail.com
+              <a href="mailto:info@labasapp.com" className="text-emerald-600 font-bold underline">
+                info@labasapp.com
               </a>
               .
             </p>

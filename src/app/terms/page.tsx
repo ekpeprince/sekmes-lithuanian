@@ -82,8 +82,8 @@ export default function TermsPage() {
             <h2 className="text-lg font-extrabold text-slate-900 mb-2">6. Contact Information</h2>
             <p>
               For questions regarding these Terms, contact us at:{' '}
-              <a href="mailto:ekpeprinceesor@gmail.com" className="text-emerald-600 font-bold underline">
-                ekpeprinceesor@gmail.com
+              <a href="mailto:info@labasapp.com" className="text-emerald-600 font-bold underline">
+                info@labasapp.com
               </a>
               .
             </p>
