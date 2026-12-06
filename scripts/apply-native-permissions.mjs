@@ -47,6 +47,45 @@ if (fs.existsSync(iosPlistPath)) {
   console.log('ℹ ios/App/App/Info.plist not found yet. Run "npx cap add ios" then re-run this script.');
 }
 
+// 3. Enforce single-source Capacitor SPM dependency across plugins & clear stale Package.resolved
+const packageResolvedPath = path.join(
+  root,
+  'ios',
+  'App',
+  'App.xcodeproj',
+  'project.xcworkspace',
+  'xcshareddata',
+  'swiftpm',
+  'Package.resolved'
+);
+if (fs.existsSync(packageResolvedPath)) {
+  fs.rmSync(packageResolvedPath, { force: true });
+  console.log('✓ Removed stale iOS SPM Package.resolved.');
+}
+
+const capacitorScopeDir = path.join(root, 'node_modules', '@capacitor');
+if (fs.existsSync(capacitorScopeDir)) {
+  for (const entry of fs.readdirSync(capacitorScopeDir)) {
+    if (entry === 'ios' || entry === 'core' || entry === 'cli' || entry === 'android' || entry === 'assets') {
+      continue;
+    }
+    const pkgSwift = path.join(capacitorScopeDir, entry, 'Package.swift');
+    if (!fs.existsSync(pkgSwift)) continue;
+    let swiftContent = fs.readFileSync(pkgSwift, 'utf8');
+    const updated = swiftContent
+      .replace(
+        /\.package\(\s*url:\s*"https:\/\/github\.com\/ionic-team\/capacitor(?:-swift-pm)?(?:\.git)?\/?"[^)]*\)/gi,
+        '.package(name: "capacitor-ios", path: "../ios")'
+      )
+      .replace(/package:\s*"(?:capacitor|capacitor-swift-pm)"/gi, 'package: "capacitor-ios"');
+
+    if (updated !== swiftContent) {
+      fs.writeFileSync(pkgSwift, updated, 'utf8');
+      console.log(`✓ Rewrote @capacitor/${entry}/Package.swift to local capacitor-ios path.`);
+    }
+  }
+}
+
 // 2. Patch Android AndroidManifest.xml
 const androidManifestPath = path.join(
   root,
