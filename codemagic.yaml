@@ -36,10 +36,15 @@ workflows:
           agvtool new-version -all $(($LATEST_BUILD + 1))
       - name: Build signed IPA for App Store
         script: |
-          if [ -d "$CM_BUILD_DIR/ios/App/App.xcworkspace" ]; then
-            xcode-project build-ipa --workspace "$CM_BUILD_DIR/ios/App/App.xcworkspace" --scheme "$XCODE_SCHEME"
+          if [ -d "ios/App/App.xcworkspace" ]; then
+            xcode-project build-ipa \
+              --workspace "ios/App/App.xcworkspace" \
+              --scheme "$XCODE_SCHEME"
           else
-            xcode-project build-ipa --project "$CM_BUILD_DIR/$XCODE_PROJECT" --scheme "$XCODE_SCHEME"
+            xcodebuild -project "$XCODE_PROJECT" -list
+            xcode-project build-ipa \
+              --project "$XCODE_PROJECT" \
+              --scheme "$XCODE_SCHEME"
           fi
     artifacts:
       - build/ios/ipa/*.ipa
