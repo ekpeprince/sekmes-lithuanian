@@ -153,9 +153,17 @@ export const NsaCurriculumPath: React.FC = () => {
     if (!mod || !node) return;
 
     setSyncToastError(null);
+
+    // For guests, record local XP without blocking the post-lesson summary screen
+    // (the summary screen displays an actionable Sign In card to save permanently).
+    if (!user?.uid) {
+      recordVoiceDrill(result.xpAwarded, `nsa_${node.id}`);
+      return;
+    }
+
     try {
       const updated = await saveNodeProgress({
-        uid: user?.uid || '',
+        uid: user.uid,
         moduleId: mod.id,
         nodeId: node.id,
         nodeType: node.nodeType,

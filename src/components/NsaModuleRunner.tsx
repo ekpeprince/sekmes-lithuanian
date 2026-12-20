@@ -21,6 +21,7 @@ import {
   Crown,
   Layers,
   PenLine,
+  LogIn,
 } from 'lucide-react';
 import {
   NsaModule,
@@ -28,6 +29,8 @@ import {
   evaluateExerciseAnswer,
 } from '@/data/curriculum-a1-a2';
 import { DiacriticQuickBar } from '@/components/DiacriticQuickBar';
+import { AuthModal } from '@/components/AuthModal';
+import { useAuth } from '@/contexts/AuthContext';
 import { sounds } from '@/lib/audio';
 import { haptics } from '@/lib/haptics';
 
@@ -94,6 +97,9 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
   onClose,
   onComplete,
 }) => {
+  const { user, loading: authLoading } = useAuth();
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [guestResultSaved, setGuestResultSaved] = useState(false);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [selectedOption, setSelectedOption] = useState<string>('');
   const [typedAnswer, setTypedAnswer] = useState<string>('');
@@ -395,6 +401,9 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
           xpAwarded,
           comboBonusXp,
         });
+        if (user?.uid) {
+          setGuestResultSaved(true);
+        }
         setFinished(true);
       } catch (err) {
         console.error('[NODE_FINISH_SAVE_ERROR]:', err);
@@ -420,6 +429,7 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
     setComboStreak(0);
     setComboBonusXp(0);
     setFinished(false);
+    setGuestResultSaved(false);
     setFinalScoreOverride(null);
     setRagExplanation(null);
     setAudioPlaysUsed(0);
@@ -443,28 +453,60 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
   const finalPassed = finalScore >= node.passThreshold;
   const totalXpEarned = (finalPassed ? node.xpReward : 10) + comboBonusXp;
 
+  // If a guest signs in from the post-lesson summary screen, persist their completed result immediately
+  useEffect(() => {
+    if (!finished || !user?.uid || guestResultSaved) return;
+    setGuestResultSaved(true);
+    void Promise.resolve(
+      onComplete({
+        moduleId: module.id,
+        nodeId: node.id,
+        nodeType: node.nodeType,
+        score: finalScore,
+        passed: finalPassed,
+        xpAwarded: totalXpEarned,
+        comboBonusXp,
+      })
+    ).catch((err) => {
+      console.error('[GUEST_SIGNIN_SAVE_ERROR]:', err);
+    });
+  }, [
+    finished,
+    user?.uid,
+    guestResultSaved,
+    onComplete,
+    module.id,
+    node.id,
+    node.nodeType,
+    finalScore,
+    finalPassed,
+    totalXpEarned,
+    comboBonusXp,
+  ]);
+
   const writingWordCount = writingText.trim()
     ? writingText.trim().split(/\s+/).filter(Boolean).length
     : 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-3 sm:p-4">
-      <div className="w-full max-w-xl bg-white border border-slate-200 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+    <>
+    <div className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center bg-white sm:bg-slate-900/60 sm:backdrop-blur-sm p-0 sm:p-4">
+      <div className="w-full sm:max-w-xl bg-white sm:border sm:border-slate-200/80 rounded-none sm:rounded-3xl sm:shadow-2xl overflow-hidden flex flex-col min-h-[100dvh] h-[100dvh] sm:min-h-0 sm:h-auto sm:max-h-[92vh]">
         {/* Top Bar */}
-        <div className="px-4 sm:px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
+        <div className="px-4 sm:px-6 pt-[calc(0.75rem+env(safe-area-inset-top))] sm:pt-4 pb-3.5 border-b border-slate-200/80 bg-white flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <div
               className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
                 node.nodeType === 'checkpoint'
                   ? 'bg-amber-50 text-amber-600 border border-amber-200'
-                  : 'bg-emerald-50 text-emerald-600 border border-emerald-200/80'
+                  : 'bg-emerald-50 text-[#059669] border border-emerald-200/80'
               }`}
             >
               <NodeIcon className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 shrink-0">
                   {module.cefr} • Unit {module.order}
                 </span>
                 <span className="text-xs font-bold text-slate-900 truncate">
@@ -475,7 +517,7 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             {comboStreak >= 3 && !finished && (
               <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 tabular-nums">
                 <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
@@ -498,7 +540,7 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close lesson"
-              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+              className="min-h-[44px] min-w-[44px] -mr-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 inline-flex items-center justify-center transition-colors duration-150 cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -581,11 +623,36 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                 </div>
               </div>
 
-              <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-2.5">
+              {/* Actionable Sign-In Prompt for Guests on Summary Screen */}
+              {!authLoading && !user && (
+                <div className="mt-5 max-w-sm mx-auto rounded-2xl bg-slate-50 border border-slate-200/80 p-4 text-left flex flex-col gap-3">
+                  <div>
+                    <p className="text-xs font-semibold text-slate-900">
+                      Save your NŠA progress permanently
+                    </p>
+                    <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                      Sign in to sync your completed lessons, streaks, and XP across devices.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sounds.playClick();
+                      setShowAuthModal(true);
+                    }}
+                    className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors duration-150 cursor-pointer"
+                  >
+                    <LogIn className="w-3.5 h-3.5" />
+                    <span>Sign In</span>
+                  </button>
+                </div>
+              )}
+
+              <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-2.5 pb-[env(safe-area-inset-bottom)]">
                 <button
                   type="button"
                   onClick={handleRetry}
-                  className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>Practice Again</span>
@@ -593,7 +660,7 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+                  className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
                 >
                   <span>Continue Path</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -896,11 +963,11 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                         type="button"
                         disabled={submitted}
                         onClick={() => setSelectedOption(opt)}
-                        className={`w-full text-left px-4 py-3 rounded-xl border text-sm font-medium transition cursor-pointer flex items-center justify-between gap-2 ${
+                        className={`w-full min-h-[44px] text-left px-4 py-3 rounded-xl border text-sm font-medium transition cursor-pointer flex items-center justify-between gap-2 ${
                           isRightOpt
                             ? 'bg-emerald-50 border-emerald-500 text-emerald-950 font-semibold'
                             : isWrongSelected
-                            ? 'bg-amber-50 border-amber-400 text-amber-950'
+                            ? 'bg-rose-50 border-rose-400 text-rose-950 font-semibold'
                             : isSelected
                             ? 'bg-slate-900 border-slate-900 text-white'
                             : 'bg-white border-slate-200 hover:border-emerald-400 text-slate-800'
@@ -911,7 +978,7 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                         )}
                         {isWrongSelected && (
-                          <XCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                          <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
                         )}
                       </button>
                     );
@@ -924,56 +991,56 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                 <div
                   className={`rounded-2xl p-4 border space-y-2 ${
                     isCorrect
-                      ? 'bg-emerald-50/70 border-emerald-200 text-emerald-950'
-                      : 'bg-amber-50/70 border-amber-200 text-slate-900'
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                      : 'bg-rose-50 border-rose-200 text-rose-950'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 font-bold text-sm">
+                    <div className="flex items-start gap-2 font-bold text-sm">
                       {isCorrect ? (
                         <>
-                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                           <span>Teisingai!</span>
                         </>
                       ) : diacriticMismatch ? (
                         <>
-                          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                          <XCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                           <span>Patikrinkite diakritinius ženklus (ą, č, ę, ė, į, š, ų, ū, ž)</span>
                         </>
                       ) : (
                         <>
-                          <XCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                          <XCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                           <span>Teisingas atsakymas: {exercise.correctAnswer}</span>
                         </>
                       )}
                     </div>
 
                     {isCorrect && comboStreak >= 3 && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-100/80 px-2 py-0.5 rounded-md">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-100/80 px-2 py-0.5 rounded-md shrink-0">
                         <Flame className="w-3 h-3 text-amber-600 fill-amber-500" />
                         +5 Combo XP
                       </span>
                     )}
                   </div>
 
-                  <p className="text-xs text-slate-700 leading-relaxed">
+                  <p className={`text-xs leading-relaxed ${isCorrect ? 'text-emerald-900/90' : 'text-rose-900/90'}`}>
                     {exercise.explanation}
                   </p>
 
-                  {!isCorrect && (
-                    <div className="pt-2 border-t border-amber-200/70">
+                  {!isCorrect && (isLoadingRag || ragExplanation) && (
+                    <div className="pt-2.5 border-t border-rose-200/80">
                       {isLoadingRag ? (
-                        <div className="inline-flex items-center gap-1.5 text-xs text-slate-600">
-                          <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600" />
+                        <div className="inline-flex items-center gap-1.5 text-xs text-rose-900/80">
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-600" />
                           <span>Loading Grammar Tip...</span>
                         </div>
                       ) : ragExplanation ? (
                         <div className="space-y-1">
-                          <div className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                          <div className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-rose-700">
                             <Sparkles className="w-3 h-3" />
                             <span>Grammar Tip</span>
                           </div>
-                          <p className="text-xs text-slate-800 leading-relaxed">
+                          <p className="text-xs text-rose-950 leading-relaxed">
                             {ragExplanation}
                           </p>
                         </div>
@@ -988,10 +1055,10 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
 
         {/* Footer Action Bar */}
         {!finished && (
-          <div className="px-4 sm:px-6 py-4 border-t border-slate-100 bg-slate-50/70 flex flex-col gap-2 shrink-0">
-            {saveError && (
-              <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900 flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+          <div className="px-4 sm:px-6 pt-3.5 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-4 border-t border-slate-200/80 bg-white flex flex-col gap-2 shrink-0">
+            {saveError && user && (
+              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-900 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
                 <span>{saveError}</span>
               </div>
             )}
@@ -1002,7 +1069,7 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                   type="button"
                   onClick={handleGradeWriting}
                   disabled={isGradingWriting || writingWordCount < 5}
-                  className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+                  className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-xl bg-[#059669] hover:bg-[#047857] disabled:opacity-40 text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors duration-150 cursor-pointer"
                 >
                   {isGradingWriting ? (
                     <>
@@ -1021,7 +1088,7 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                   type="button"
                   disabled={isSavingProgress}
                   onClick={handleNext}
-                  className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+                  className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors duration-150 cursor-pointer"
                 >
                   {isSavingProgress ? (
                     <>
@@ -1030,7 +1097,7 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                     </>
                   ) : (
                     <>
-                      <span>Finish Writing Node</span>
+                      <span>Finish Lesson</span>
                       <ArrowRight className="w-4 h-4" />
                     </>
                   )}
@@ -1047,7 +1114,7 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                     ? builtWordIndices.length === 0
                     : !selectedOption
                 }
-                className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-sm font-semibold transition cursor-pointer"
+                className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-xl bg-[#059669] hover:bg-[#047857] disabled:opacity-40 text-white text-sm font-semibold transition-colors duration-150 cursor-pointer"
               >
                 Check Answer
               </button>
@@ -1056,7 +1123,7 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                 type="button"
                 disabled={isSavingProgress}
                 onClick={handleNext}
-                className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+                className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors duration-150 cursor-pointer"
               >
                 {isSavingProgress ? (
                   <>
@@ -1065,7 +1132,7 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                   </>
                 ) : (
                   <>
-                    <span>{currentIdx + 1 < totalExercises ? 'Continue' : 'Finish Node'}</span>
+                    <span>{currentIdx + 1 < totalExercises ? 'Continue' : 'Finish Lesson'}</span>
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}
@@ -1076,5 +1143,7 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
         )}
       </div>
     </div>
+    <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} />
+    </>
   );
 };

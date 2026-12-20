@@ -19,7 +19,7 @@ export const DiacriticQuickBar: React.FC<DiacriticQuickBarProps> = ({
 
   return (
     <div
-      className={`flex items-center gap-1 flex-wrap ${className}`}
+      className={`grid grid-cols-5 gap-2 w-full ${className}`}
       role="group"
       aria-label="Lithuanian diacritic characters"
     >
@@ -29,13 +29,13 @@ export const DiacriticQuickBar: React.FC<DiacriticQuickBarProps> = ({
         onClick={() => setUppercase((prev) => !prev)}
         aria-label="Toggle uppercase diacritics"
         aria-pressed={uppercase}
-        className={`h-9 min-w-[34px] px-2 rounded-lg border text-xs font-semibold inline-flex items-center justify-center transition cursor-pointer disabled:opacity-40 ${
+        className={`min-h-[44px] rounded-xl border text-sm font-semibold inline-flex items-center justify-center transition-colors duration-150 cursor-pointer active:scale-[0.97] disabled:opacity-40 ${
           uppercase
-            ? 'bg-emerald-600 border-emerald-600 text-white'
-            : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+            ? 'bg-[#059669] border-[#059669] text-white'
+            : 'bg-slate-50 border-slate-200/90 text-slate-600 hover:bg-slate-100'
         }`}
       >
-        <ArrowUp className="w-3.5 h-3.5" />
+        <ArrowUp className="w-4 h-4" />
       </button>
 
       {LITHUANIAN_DIACRITICS.map((ch) => {
@@ -46,7 +46,7 @@ export const DiacriticQuickBar: React.FC<DiacriticQuickBarProps> = ({
             type="button"
             disabled={disabled}
             onClick={() => onInsert(display)}
-            className="h-9 min-w-[34px] flex-1 sm:flex-none px-2.5 rounded-lg border border-slate-200 bg-white hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-800 active:scale-95 text-sm font-semibold text-slate-800 transition cursor-pointer disabled:opacity-40"
+            className="min-h-[44px] rounded-xl border border-slate-200/90 bg-white hover:border-[#059669]/60 hover:bg-emerald-50/70 hover:text-[#059669] active:scale-[0.97] text-base font-semibold text-slate-800 inline-flex items-center justify-center transition-colors duration-150 cursor-pointer disabled:opacity-40"
           >
             {display}
           </button>
