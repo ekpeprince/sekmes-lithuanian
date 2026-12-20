@@ -322,15 +322,26 @@ export const AisteLiveCallModal: React.FC<AisteLiveCallModalProps> = ({
           }),
         });
 
-        const bootstrap: {
+        const rawText = await res.text();
+        let bootstrap: {
           token?: string;
           model?: string;
           config?: LiveConnectConfig;
           error?: string;
-        } = await res.json();
+        } = {};
+        if (rawText) {
+          try {
+            bootstrap = JSON.parse(rawText);
+          } catch {
+            // Non-JSON error response from server
+          }
+        }
 
         if (!res.ok || !bootstrap.token || !bootstrap.model || !bootstrap.config) {
-          throw new Error(bootstrap.error || 'Could not initialize Gemini Live session.');
+          throw new Error(
+            bootstrap.error ||
+              `Live voice service is temporarily unavailable (HTTP ${res.status}). Please try again.`
+          );
         }
 
         if (cancelled) return;

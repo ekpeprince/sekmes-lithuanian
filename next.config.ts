@@ -1,7 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ['@google-cloud/speech'],
+  serverExternalPackages: [
+    '@google-cloud/speech',
+    'firebase-admin',
+    '@google-cloud/firestore',
+  ],
   outputFileTracingIncludes: {
     '/api/tutor/live': ['./public/audio/aiste_24k.pcm'],
     '/api/tts': ['./public/audio/aiste_24k.pcm'],

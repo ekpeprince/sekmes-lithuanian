@@ -9,7 +9,6 @@ import {
   getAisteVoiceBase64,
   type AisteLiveConfigOptions,
 } from '@/lib/geminiLive';
-import { retrieveLithuanianContext } from '@/lib/rag/retrieve-lithuanian-context';
 import {
   buildAisteNsaExamPrompt,
   SUBMIT_NSA_EXAM_SCORE_TOOL,
@@ -104,22 +103,30 @@ export async function POST(req: NextRequest) {
     // rubric & grammar rules plus the `submit_nsa_exam_score` function tool.
     if (body.scenario === 'nsa-exam-a1' || body.scenario === 'nsa-exam-a2') {
       const level: NsaExamLevel = body.scenario === 'nsa-exam-a2' ? 'A2' : 'A1';
-      const [rubricRag, grammarRag] = await Promise.all([
-        retrieveLithuanianContext({
-          query: `NŠA ${level} speaking oral exam rubric 3 parts interview`,
-          category: 'nsa_rubric',
-          topK: 2,
-        }),
-        retrieveLithuanianContext({
-          query: `${level} Lithuanian cases verbs everyday topics`,
-          cefr: level,
-          topK: 3,
-        }),
-      ]);
+      let ragContext = '';
+      try {
+        const { retrieveLithuanianContext } = await import(
+          '@/lib/rag/retrieve-lithuanian-context'
+        );
+        const [rubricRag, grammarRag] = await Promise.all([
+          retrieveLithuanianContext({
+            query: `NŠA ${level} speaking oral exam rubric 3 parts interview`,
+            category: 'nsa_rubric',
+            topK: 2,
+          }),
+          retrieveLithuanianContext({
+            query: `${level} Lithuanian cases verbs everyday topics`,
+            cefr: level,
+            topK: 3,
+          }),
+        ]);
 
-      const ragContext = [rubricRag.formattedContext, grammarRag.formattedContext]
-        .filter(Boolean)
-        .join('\n\n---\n\n');
+        ragContext = [rubricRag.formattedContext, grammarRag.formattedContext]
+          .filter(Boolean)
+          .join('\n\n---\n\n');
+      } catch (ragErr) {
+        console.warn('[LIVE_NSA_RAG_FALLBACK]:', (ragErr as Error)?.message || ragErr);
+      }
 
       options.systemInstruction = buildAisteNsaExamPrompt(
         level,
