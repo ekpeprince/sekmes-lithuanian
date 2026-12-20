@@ -3,8 +3,9 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Flame, Zap, Heart, Volume2, VolumeX, PlusCircle, Sparkles, Bell, Coins } from 'lucide-react';
+import { Flame, Zap, Heart, Volume2, VolumeX, PlusCircle, Sparkles, Bell, Coins, LogIn } from 'lucide-react';
 import { useGame } from '@/context/GameContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { sounds } from '@/lib/audio';
 import { AuthModal } from '@/components/AuthModal';
 import { NotificationModal } from '@/components/NotificationModal';
@@ -14,6 +15,7 @@ import { LabasPerksModal } from '@/components/LabasPerksModal';
 export const Navbar: React.FC = () => {
   const pathname = usePathname();
   const { progress, refillHearts, spendLabas, toggleSound } = useGame();
+  const { user, loading: authLoading } = useAuth();
   const [showHeartModal, setShowHeartModal] = useState(false);
   const [showPerksModal, setShowPerksModal] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -148,6 +150,21 @@ export const Navbar: React.FC = () => {
               <Coins className="h-3.5 w-3.5 text-amber-600 group-hover:rotate-12 transition-transform shrink-0" />
               <span>$LABAS</span>
             </button>
+
+            {/* Sign In Button when logged out */}
+            {!authLoading && !user && (
+              <button
+                type="button"
+                onClick={() => {
+                  sounds.playClick();
+                  setShowAuthModal(true);
+                }}
+                className="flex items-center gap-1.5 px-3 py-1 sm:py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all cursor-pointer shadow-2xs shrink-0"
+              >
+                <LogIn className="h-3.5 w-3.5 shrink-0" />
+                <span>Sign In</span>
+              </button>
+            )}
           </div>
         </div>
       </header>
