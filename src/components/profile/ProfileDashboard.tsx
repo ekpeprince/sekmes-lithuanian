@@ -26,6 +26,7 @@ import {
   LogIn,
   LogOut,
   ArrowRight,
+  ChevronRight,
   Coins,
 } from 'lucide-react';
 import { useGame } from '@/context/GameContext';
@@ -281,25 +282,26 @@ export const StellarRewardsCard: React.FC<StellarRewardsCardProps> = ({
   return (
     <section
       aria-label="Stellar Mainnet $LABAS Rewards"
-      className="rounded-3xl bg-white border border-slate-200/90 p-5 sm:p-6 shadow-2xs"
+      className="rounded-2xl bg-white border border-slate-200/80 p-5 sm:p-6"
     >
-      {/* Clean Header — Row 1: Title + Status Pill; Row 2: Subtitle + Wallet Address */}
+      {/* Header — Row 1: Title + Status Pill; Row 2: Subtitle + Linked Wallet */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-start gap-2.5 min-w-0">
-          <div className="h-9 w-9 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-emerald-600 shrink-0 mt-0.5">
-            <StellarMark className="w-4 h-4" />
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="h-10 w-10 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-center text-[#059669] shrink-0">
+            <StellarMark className="w-[18px] h-[18px]" />
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm sm:text-base font-bold tracking-tight text-slate-900">
+              <h2 className="text-base font-bold tracking-tight text-slate-900">
                 $LABAS Balance
               </h2>
-              <span className="rounded-full bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 shrink-0">
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 text-[11px] font-semibold text-[#059669] shrink-0">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
                 {walletActivated ? 'Mainnet Active' : 'Gasless Hybrid'}
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-0.5 leading-snug">
-              100 XP = 1 $LABAS • Withdraw at 5.00 $LABAS
+              100 XP = 1 $LABAS &middot; Withdraw at 5.00 $LABAS
             </p>
           </div>
         </div>
@@ -309,67 +311,66 @@ export const StellarRewardsCard: React.FC<StellarRewardsCardProps> = ({
           onClick={onOpenWalletModal}
           className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 h-10 text-xs font-semibold transition-colors duration-150 cursor-pointer shrink-0 self-start sm:self-auto ${
             linkedWallet
-              ? 'bg-slate-100 hover:bg-slate-200/80 text-slate-700 font-mono border border-slate-200/80'
+              ? 'bg-slate-50 hover:bg-slate-100 text-slate-700 font-mono border border-slate-200/80'
               : 'bg-slate-900 hover:bg-slate-800 text-white'
           }`}
         >
-          <Wallet className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+          <Wallet className={`h-3.5 w-3.5 shrink-0 ${linkedWallet ? 'text-[#059669]' : 'text-emerald-400'}`} />
           {linkedWallet ? (
             <span>
               {linkedWallet.slice(0, 5)}...{linkedWallet.slice(-4)}
             </span>
           ) : (
-            <span>Link G-Address</span>
+            <span>Link Wallet</span>
           )}
         </button>
       </div>
 
-      {/* Zero-Friction Internal Balance Summary */}
-      <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between gap-4">
+      {/* Hero Balance & Secondary XP Metric */}
+      <div className="mt-5 pt-5 border-t border-slate-100 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <span className="text-[11px] font-semibold text-slate-400 block">
-            Earned XP
+          <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-400 block">
+            Available Balance
           </span>
-          <span className="text-2xl font-black text-slate-900 tabular-nums">
-            {xpBalance.toLocaleString()}{' '}
-            <span className="text-xs font-bold text-slate-400">XP</span>
-          </span>
+          <div className="mt-1 flex items-baseline gap-1.5">
+            <span className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 tabular-nums">
+              {internalLabasBalance.toFixed(2)}
+            </span>
+            <span className="text-sm font-semibold text-[#059669]">$LABAS</span>
+          </div>
         </div>
 
-        <div className="text-right flex flex-col items-end">
-          <span className="text-[11px] font-semibold text-slate-400 block">
-            Internal $LABAS Balance
-          </span>
-          <span className="text-2xl font-black text-emerald-600 tabular-nums">
-            {internalLabasBalance.toFixed(2)}{' '}
-            <span className="text-xs font-bold text-emerald-600">$LABAS</span>
-          </span>
+        <div className="flex flex-col items-start sm:items-end gap-1.5">
+          <div className="text-xs text-slate-500 font-medium tabular-nums">
+            Earned XP:{' '}
+            <span className="font-semibold text-slate-900">{xpBalance.toLocaleString()} XP</span>
+          </div>
           <button
             type="button"
             onClick={onOpenPerksModal}
-            className="mt-1 inline-flex items-center gap-1 text-[11px] font-black text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200/90 px-2 py-0.5 rounded-lg transition cursor-pointer"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 hover:text-[#059669] bg-slate-50 hover:bg-emerald-50/60 border border-slate-200/80 hover:border-emerald-200/80 px-3 py-1.5 rounded-lg transition-colors duration-150 cursor-pointer"
           >
-            <Sparkles className="w-3 h-3 text-amber-600" />
-            <span>Spend in Store &rarr;</span>
+            <span>Spend in Perks Store</span>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
           </button>
         </div>
       </div>
 
-      {/* Single Clean Progress Bar toward 500 XP (5.00 $LABAS) Withdrawal Threshold */}
-      <div className="mt-4">
-        <div className="flex items-center justify-between text-[11px] font-semibold text-slate-400 mb-1.5">
-          <span>
+      {/* Threshold Progress Bar */}
+      <div className="mt-5">
+        <div className="flex items-center justify-between gap-2 text-xs text-slate-500 mb-2">
+          <span className="leading-snug">
             {canMeetMinThreshold
               ? `Ready to withdraw ${claimableLabasTokens.toFixed(2)} $LABAS (${convertibleXp} XP)`
-              : `Earn ${((MIN_CLAIM_XP - xpBalance) / XP_PER_LABAS).toFixed(2)} more $LABAS (${MIN_CLAIM_XP - xpBalance} XP) to withdraw`}
+              : `Earn ${((MIN_CLAIM_XP - xpBalance) / XP_PER_LABAS).toFixed(2)} more $LABAS to unlock withdrawal`}
           </span>
-          <span className="text-slate-600 font-bold tabular-nums">
-            {Math.min(internalLabasBalance, MIN_CLAIM_XP / XP_PER_LABAS).toFixed(2)} / {(MIN_CLAIM_XP / XP_PER_LABAS).toFixed(2)} $LABAS
+          <span className="text-slate-700 font-semibold tabular-nums shrink-0">
+            {Math.min(internalLabasBalance, MIN_CLAIM_XP / XP_PER_LABAS).toFixed(2)} / {(MIN_CLAIM_XP / XP_PER_LABAS).toFixed(2)}
           </span>
         </div>
-        <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+        <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
           <div
-            className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+            className="h-full rounded-full bg-[#059669] transition-all duration-300"
             style={{ width: `${thresholdProgressPercent}%` }}
           />
         </div>
@@ -379,24 +380,24 @@ export const StellarRewardsCard: React.FC<StellarRewardsCardProps> = ({
       {claimError && (
         <div
           role="alert"
-          className="mt-4 rounded-2xl bg-rose-50 border border-rose-200 p-3.5 text-xs text-rose-900 flex items-start gap-2.5"
+          className="mt-4 rounded-xl bg-rose-50/80 border border-rose-200/80 p-3.5 text-xs text-rose-900 flex items-start gap-2.5"
         >
           <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
-          <div className="flex-1 min-w-0 space-y-1">
-            <p className="text-rose-800 font-medium">{claimError.message}</p>
+          <div className="flex-1 min-w-0 space-y-1.5">
+            <p className="text-rose-800 font-medium leading-relaxed">{claimError.message}</p>
             {(claimError.code === 'op_no_trust' || claimError.code === 'account_not_found') &&
               claimError.issuerPublicKey && (
                 <button
                   type="button"
                   onClick={() => onCopyText(claimError.issuerPublicKey!, 'issuer')}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white border border-rose-200 font-mono text-[10px] font-bold text-rose-800 hover:bg-rose-100 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-rose-200 font-mono text-[11px] font-semibold text-rose-800 hover:bg-rose-50 transition-colors cursor-pointer"
                 >
                   <span>
                     Copy Issuer: {claimError.issuerPublicKey.slice(0, 6)}...
                     {claimError.issuerPublicKey.slice(-4)}
                   </span>
                   {copiedKey === 'issuer' ? (
-                    <Check className="w-3 h-3 text-emerald-600" />
+                    <Check className="w-3 h-3 text-[#059669]" />
                   ) : (
                     <Copy className="w-3 h-3" />
                   )}
@@ -406,7 +407,7 @@ export const StellarRewardsCard: React.FC<StellarRewardsCardProps> = ({
           <button
             type="button"
             onClick={onDismissError}
-            className="text-rose-400 hover:text-rose-700 p-0.5 cursor-pointer"
+            className="text-rose-400 hover:text-rose-700 p-1 cursor-pointer"
             aria-label="Dismiss error"
           >
             <X className="w-4 h-4" />
@@ -418,16 +419,16 @@ export const StellarRewardsCard: React.FC<StellarRewardsCardProps> = ({
       {claimSuccess && (
         <div
           role="status"
-          className="mt-4 rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5 text-xs text-emerald-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          className="mt-4 rounded-xl bg-emerald-50/80 border border-emerald-200/80 p-3.5 text-xs text-emerald-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
           <div className="flex items-start gap-2.5 min-w-0">
-            <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+            <CheckCircle2 className="h-4 w-4 text-[#059669] shrink-0 mt-0.5" />
             <div className="space-y-0.5">
-              <span className="font-bold block">
-                Sent +{claimSuccess.issuedTokenAmount} $LABAS to your wallet!
+              <span className="font-semibold block tabular-nums">
+                Sent +{claimSuccess.issuedTokenAmount} $LABAS to your wallet
               </span>
-              <p className="text-[11px] text-emerald-800 font-medium leading-relaxed">
-                In LOBSTR, tap <strong>Menu (☰) &rarr; Pending &rarr; Accept</strong> to view your tokens in My Assets.
+              <p className="text-[11px] text-emerald-800 leading-relaxed">
+                In LOBSTR, open <strong>Menu &rarr; Pending &rarr; Accept</strong> to view your tokens in My Assets.
               </p>
             </div>
           </div>
@@ -435,7 +436,7 @@ export const StellarRewardsCard: React.FC<StellarRewardsCardProps> = ({
             href={claimSuccess.explorerUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 font-bold text-emerald-700 hover:text-emerald-900 shrink-0 self-end sm:self-center"
+            className="inline-flex items-center gap-1 font-semibold text-[#059669] hover:text-[#047857] shrink-0 self-end sm:self-center"
           >
             <span>Explorer</span>
             <ExternalLink className="w-3.5 h-3.5" />
@@ -443,30 +444,30 @@ export const StellarRewardsCard: React.FC<StellarRewardsCardProps> = ({
         </div>
       )}
 
-      {/* Action Button */}
+      {/* Primary Action Button (Sole 10% Brand Accent CTA) */}
       <button
         type="button"
         onClick={!linkedWallet ? onOpenWalletModal : onClaimTokens}
         disabled={Boolean(linkedWallet && (!canMeetMinThreshold || isClaiming))}
-        className={`mt-4 w-full rounded-2xl py-3 px-4 text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all ${
+        className={`mt-5 w-full h-11 rounded-xl px-4 text-sm font-semibold flex items-center justify-center gap-2 transition-colors duration-150 ${
           isClaiming
-            ? 'bg-amber-500 text-white cursor-wait'
+            ? 'bg-[#059669]/80 text-white cursor-wait'
             : !linkedWallet
-            ? 'bg-slate-900 hover:bg-slate-800 text-white cursor-pointer shadow-xs'
+            ? 'bg-slate-900 hover:bg-slate-800 text-white cursor-pointer'
             : isWithdrawReady
-            ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer shadow-xs'
+            ? 'bg-[#059669] hover:bg-[#047857] text-white cursor-pointer'
             : 'bg-slate-100 text-slate-400 cursor-not-allowed'
         }`}
       >
         {isClaiming ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" />
-            <span>Sponsoring & Confirming on Stellar Mainnet...</span>
+            <span>Confirming on Stellar Mainnet...</span>
           </>
         ) : !linkedWallet ? (
           <>
             <Wallet className="h-4 w-4 text-emerald-400" />
-            <span>Link G-Address to Withdraw to Mainnet</span>
+            <span>Link Stellar Wallet to Withdraw</span>
           </>
         ) : (
           <>
@@ -476,44 +477,41 @@ export const StellarRewardsCard: React.FC<StellarRewardsCardProps> = ({
         )}
       </button>
 
-      {/* 5 XLM LOBSTR Activation Sponsor Helper — Vertical Stack on Mobile */}
+      {/* 5 XLM LOBSTR Activation Sponsor Helper — Calm Secondary Surface */}
       {linkedWallet && (
-        <div className="mt-3 p-4 rounded-2xl bg-amber-50/70 border border-amber-200/80 text-xs text-amber-950 flex flex-col gap-3">
+        <div className="mt-3 p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 flex flex-col gap-3">
           <div className="space-y-1">
-            <span className="font-bold flex items-center gap-1.5 text-amber-900">
-              <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-              <span>Does LOBSTR ask to &quot;Top up 5 XLM&quot; to claim?</span>
+            <span className="text-xs font-semibold flex items-center gap-1.5 text-slate-900">
+              <ShieldCheck className="w-4 h-4 text-[#D97706] shrink-0" />
+              <span>Need 5 XLM reserve in LOBSTR?</span>
             </span>
-            <p className="text-xs text-amber-800/90 leading-relaxed">
-              LOBSTR requires 5 XLM to claim tokens. Tap below to let LabasApp sponsor your remaining balance for free.
+            <p className="text-xs text-slate-500 leading-relaxed">
+              LOBSTR requires a 5 XLM reserve to accept pending claims. LabasApp can sponsor your remaining balance for free.
             </p>
           </div>
           <button
             type="button"
             onClick={onTopUpLobstr}
             disabled={isToppingUp}
-            className="w-full h-11 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-[0.99] text-slate-950 font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition-all duration-150 cursor-pointer disabled:opacity-50"
+            className="w-full h-11 rounded-xl bg-white hover:bg-slate-100/80 active:scale-[0.99] border border-slate-200/90 text-slate-800 font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition-all duration-150 cursor-pointer disabled:opacity-50"
           >
             {isToppingUp ? (
               <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>Funding...</span>
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-500" />
+                <span>Funding reserve...</span>
               </>
             ) : (
-              <>
-                <Sparkles className="w-3.5 h-3.5 text-slate-950" />
-                <span>Sponsor 5 XLM Free</span>
-              </>
+              <span>Sponsor 5 XLM Reserve (Free)</span>
             )}
           </button>
           {topUpSuccess && (
-            <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-medium text-xs flex items-center gap-1.5">
-              <Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+            <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200/80 text-emerald-900 font-medium text-xs flex items-center gap-1.5">
+              <Check className="w-3.5 h-3.5 text-[#059669] shrink-0" />
               <span>{topUpSuccess}</span>
             </div>
           )}
           {topUpError && (
-            <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 font-medium text-xs flex items-center gap-1.5">
+            <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200/80 text-rose-900 font-medium text-xs flex items-center gap-1.5">
               <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
               <span>{topUpError}</span>
             </div>
@@ -521,37 +519,15 @@ export const StellarRewardsCard: React.FC<StellarRewardsCardProps> = ({
         </div>
       )}
 
-      {/* Direct links to view token on Lobstr and Stellar.expert */}
-      <div className="mt-2.5 flex items-center justify-between text-[11px] text-slate-400 px-1">
-        <a
-          href="https://lobstr.co/assets/LABASCOIN:GBF7L4AEFZPSWZA3DMQBPCS3FK533FRLAM3SG4UUUMOCZBSR3BHMTZND"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 hover:text-emerald-600 font-medium transition-colors"
-        >
-          <span>View LABASCOIN on Lobstr</span>
-          <ExternalLink className="w-3 h-3" />
-        </a>
-        <a
-          href="https://stellar.expert/explorer/public/asset/LABASCOIN-GBF7L4AEFZPSWZA3DMQBPCS3FK533FRLAM3SG4UUUMOCZBSR3BHMTZND"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 hover:text-emerald-600 font-medium transition-colors"
-        >
-          <span>Stellar.expert</span>
-          <ExternalLink className="w-3 h-3" />
-        </a>
-      </div>
-
-      {/* Compact Recent Claims — Stacked Status Badge (zero collision with heading) */}
+      {/* Compact Recent Claims — Stacked Helper Note (zero collision with heading) */}
       {claimHistory.length > 0 && (
-        <div className="mt-4 pt-3.5 border-t border-slate-100 space-y-2.5">
+        <div className="mt-5 pt-4 border-t border-slate-100 space-y-2.5">
           <div className="flex flex-col items-start gap-1.5">
-            <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-400">
               <History className="w-3.5 h-3.5" />
               <span>Recent Claims</span>
             </div>
-            <span className="inline-flex items-center text-[11px] text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-lg font-medium border border-emerald-200/70">
+            <span className="inline-flex items-center text-[11px] text-slate-600 bg-slate-50 px-2.5 py-1 rounded-lg font-medium border border-slate-200/80">
               LOBSTR: Menu &rarr; Pending to Accept
             </span>
           </div>
@@ -559,10 +535,11 @@ export const StellarRewardsCard: React.FC<StellarRewardsCardProps> = ({
             {claimHistory.slice(0, 2).map((item) => (
               <div
                 key={item.id || item.transactionHash}
-                className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-2 text-xs text-slate-600"
+                className="py-2.5 first:pt-1 last:pb-0 flex items-center justify-between gap-2 text-xs text-slate-600"
               >
-                <span className="font-semibold text-emerald-700 tabular-nums">
-                  +{item.tokenAmount} ${item.assetCode || 'LABAS'} ({item.xpClaimed} XP)
+                <span className="font-semibold text-slate-900 tabular-nums">
+                  +{item.tokenAmount} ${item.assetCode || 'LABAS'}{' '}
+                  <span className="text-slate-400 font-normal">({item.xpClaimed} XP)</span>
                 </span>
                 <a
                   href={
