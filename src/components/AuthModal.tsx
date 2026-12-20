@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
-import { X, Mail, Lock, User, AlertCircle, CheckCircle2, ShieldCheck, Sparkles } from 'lucide-react';
+import Link from 'next/link';
+import { X, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { autoPromptNotificationsOnAuth } from '@/lib/notifications';
+import { LabasAppLogo } from '@/components/LabasAppLogo';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -11,7 +13,15 @@ interface AuthModalProps {
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
-  const { isConfigured, signInWithGoogle, signInWithApple, signInWithEmail, signUpWithEmail, sendPasswordReset } = useAuth();
+  const {
+    isConfigured,
+    signInWithGoogle,
+    signInWithApple,
+    signInWithEmail,
+    signUpWithEmail,
+    sendPasswordReset,
+  } = useAuth();
+
   const [mode, setMode] = useState<'signin' | 'signup' | 'forgot'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -35,7 +45,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
         onClose();
       } else if (mode === 'signup') {
         if (password.length < 6) {
-          setError('Slaptažodis turi būti bent 6 simbolių ilgio.');
+          setError('Password must be at least 6 characters.');
           setIsSubmitting(false);
           return;
         }
@@ -44,21 +54,25 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
         onClose();
       } else if (mode === 'forgot') {
         await sendPasswordReset(email);
-        setSuccessMsg('Slaptažodžio atstatymo nuoroda išsiųsta į jūsų el. paštą!');
+        setSuccessMsg('Password reset link sent to your email.');
       }
     } catch (err: unknown) {
       const authErr = err as { code?: string; message?: string };
       const code = authErr?.code || '';
-      if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
-        setError('Neteisingas el. paštas arba slaptažodis.');
+      if (
+        code === 'auth/invalid-credential' ||
+        code === 'auth/wrong-password' ||
+        code === 'auth/user-not-found'
+      ) {
+        setError('Invalid email or password.');
       } else if (code === 'auth/email-already-in-use') {
-        setError('Šis el. pašto adresas jau užregistruotas.');
+        setError('An account with this email already exists.');
       } else if (code === 'auth/invalid-email') {
-        setError('Neteisingas el. pašto formatas.');
+        setError('Please enter a valid email address.');
       } else if (code === 'auth/popup-closed-by-user') {
-        setError('Prisijungimo langas buvo uždarytas.');
+        setError('Sign-in window was closed.');
       } else {
-        setError(authErr?.message || 'Įvyko klaida bandant prisijungti.');
+        setError(authErr?.message || 'Unable to sign in. Please try again.');
       }
     } finally {
       setIsSubmitting(false);
@@ -75,7 +89,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
     } catch (err: unknown) {
       const authErr = err as { code?: string; message?: string };
       if (authErr?.code !== 'auth/popup-closed-by-user') {
-        setError(authErr?.message || 'Nepavyko prisijungti su Google.');
+        setError(authErr?.message || 'Could not sign in with Google.');
       }
     } finally {
       setIsSubmitting(false);
@@ -91,8 +105,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
       onClose();
     } catch (err: unknown) {
       const authErr = err as { code?: string; message?: string };
-      if (authErr?.code !== 'auth/popup-closed-by-user' && authErr?.code !== 'auth/cancelled-popup-request') {
-        setError(authErr?.message || 'Nepavyko prisijungti su Apple.');
+      if (
+        authErr?.code !== 'auth/popup-closed-by-user' &&
+        authErr?.code !== 'auth/cancelled-popup-request'
+      ) {
+        setError(authErr?.message || 'Could not sign in with Apple.');
       }
     } finally {
       setIsSubmitting(false);
@@ -100,62 +117,66 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-fadeIn">
-      <div className="relative w-full max-w-md rounded-3xl bg-white p-7 shadow-2xl border-2 border-slate-100 animate-pop">
-        {/* Close Button */}
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="auth-modal-title"
+    >
+      <div className="relative w-full max-w-[400px] rounded-2xl bg-white p-6 sm:p-8 border border-slate-200/90 shadow-2xl">
+        {/* Close Button (44px touch target) */}
         <button
           type="button"
           onClick={onClose}
-          className="absolute right-5 top-5 rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors"
+          aria-label="Close sign in"
+          className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors duration-150 cursor-pointer"
         >
-          <X className="h-5 w-5" />
+          <X className="h-4 w-4" />
         </button>
 
-        {/* Modal Header */}
-        <div className="text-center mb-6">
-          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-600">
-            <ShieldCheck className="h-8 w-8" />
+        {/* Brand Mark & Clean Editorial Header */}
+        <div className="mb-6">
+          <div className="mb-4">
+            <LabasAppLogo size="sm" />
           </div>
-          <h2 className="text-2xl font-black text-slate-900 tracking-tight">
-            {mode === 'signin' && 'Prisijungti prie paskyros'}
-            {mode === 'signup' && 'Sukurti naują paskyrą'}
-            {mode === 'forgot' && 'Atkurti slaptažodį'}
+          <h2
+            id="auth-modal-title"
+            className="text-xl font-bold tracking-tight text-slate-900"
+          >
+            {mode === 'signin' && 'Sign in to LabasApp'}
+            {mode === 'signup' && 'Create your account'}
+            {mode === 'forgot' && 'Reset your password'}
           </h2>
-          <p className="mt-1 text-xs sm:text-sm font-semibold text-slate-500">
-            {mode === 'signin' && 'Išsaugokite savo XP, pasiekimus ir mokymosi seriją debesyje'}
-            {mode === 'signup' && 'Pradėkite mokytis lietuvių kalbos ir stebėkite pažangą'}
-            {mode === 'forgot' && 'Įveskite savo el. paštą ir mes atsiųsime atstatymo nuorodą'}
+          <p className="mt-1 text-sm text-slate-500 leading-relaxed">
+            {mode === 'signin' && 'Sync your NŠA progress, streaks, and Aistė sessions.'}
+            {mode === 'signup' && 'Start learning standard Lithuanian across all devices.'}
+            {mode === 'forgot' && 'Enter your email and we will send a reset link.'}
           </p>
         </div>
 
-        {/* Unconfigured Alert Notice */}
+        {/* Unconfigured Notice */}
         {!isConfigured && (
-          <div className="mb-5 p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold flex items-start gap-2.5">
-            <Sparkles className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
-            <div>
-              <span className="block font-black mb-0.5">Firebase konfigūracija</span>
-              Įrašykite savo Firebase API raktus į failą <code className="bg-amber-100 px-1 py-0.5 rounded text-[11px]">.env.local</code>, kad aktyvuotumėte tiesioginį Google ir el. pašto prisijungimą.
-            </div>
+          <div className="mb-4 rounded-xl bg-amber-50 border border-amber-200/80 px-3.5 py-2.5 text-xs text-amber-900 leading-relaxed">
+            Firebase authentication keys are not configured in <code className="font-mono">.env.local</code>.
           </div>
         )}
 
-        {/* Error Alert */}
+        {/* Error & Success Alerts */}
         {error && (
-          <div className="mb-4 flex items-center gap-2 rounded-xl bg-rose-50 p-3 text-xs font-bold text-rose-700 border border-rose-200">
-            <AlertCircle className="h-4 w-4 shrink-0" />
+          <div className="mb-4 flex items-start gap-2 rounded-xl bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700 border border-rose-200/80">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
         )}
 
-        {/* Success Alert */}
         {successMsg && (
-          <div className="mb-4 flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-xs font-bold text-emerald-700 border border-emerald-200">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <div className="mb-4 flex items-start gap-2 rounded-xl bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800 border border-emerald-200/80">
+            <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
             <span>{successMsg}</span>
           </div>
         )}
 
-        {/* Apple & Google OAuth Buttons (Apple HIG compliant) */}
+        {/* OAuth Providers (44px height, hairline borders) */}
         {mode !== 'forgot' && (
           <>
             <div className="space-y-2.5">
@@ -163,9 +184,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                 type="button"
                 onClick={handleAppleSignIn}
                 disabled={isSubmitting}
-                className="flex w-full items-center justify-center gap-3 rounded-2xl border-2 border-slate-950 bg-black py-3 font-extrabold text-white shadow-xs hover:bg-slate-900 active:scale-98 transition-all cursor-pointer disabled:opacity-50"
+                className="flex h-11 w-full items-center justify-center gap-2.5 rounded-xl bg-[#0F172A] px-4 text-sm font-semibold text-white hover:bg-slate-800 active:scale-[0.99] transition-all duration-150 cursor-pointer disabled:opacity-50"
               >
-                <svg className="h-5 w-5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                <svg className="h-4 w-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45z" />
                 </svg>
                 <span>Continue with Apple</span>
@@ -175,9 +196,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                 type="button"
                 onClick={handleGoogleSignIn}
                 disabled={isSubmitting}
-                className="flex w-full items-center justify-center gap-3 rounded-2xl border-2 border-slate-200 bg-white py-3 font-extrabold text-slate-700 shadow-xs hover:bg-slate-50 active:scale-98 transition-all cursor-pointer disabled:opacity-50"
+                className="flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50 active:scale-[0.99] transition-all duration-150 cursor-pointer disabled:opacity-50"
               >
-                <svg className="h-5 w-5" viewBox="0 0 24 24">
+                <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
                   <path
                     fill="#4285F4"
                     d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -199,152 +220,170 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
               </button>
             </div>
 
-            <div className="relative my-5 text-center">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-slate-200" />
-              </div>
-              <span className="relative bg-white px-3 text-xs font-bold uppercase tracking-wider text-slate-400">
-                Arba su el. paštu
-              </span>
+            <div className="relative my-5 flex items-center">
+              <div className="flex-1 border-t border-slate-200/80" />
+              <span className="px-3 text-xs font-medium text-slate-400">or</span>
+              <div className="flex-1 border-t border-slate-200/80" />
             </div>
           </>
         )}
 
         {/* Email & Password Form */}
-        <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
+        <form onSubmit={handleSubmit} className="space-y-3.5">
           {mode === 'signup' && (
             <div>
-              <label className="block text-xs font-extrabold text-slate-700 mb-1">Jūsų vardas</label>
-              <div className="relative">
-                <User className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
-                <input
-                  type="text"
-                  required
-                  placeholder="pvz., Jonas"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full rounded-2xl border-2 border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-base font-semibold text-slate-800 placeholder-slate-400 focus:border-emerald-500 focus:bg-white focus:outline-hidden"
-                />
-              </div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Name
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="Jonas"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#059669] focus:outline-none focus:ring-2 focus:ring-emerald-600/15 transition-colors duration-150"
+              />
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-extrabold text-slate-700 mb-1">El. paštas</label>
-            <div className="relative">
-              <Mail className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
-              <input
-                type="email"
-                required
-                placeholder="vardas@pavyzdys.lt"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-2xl border-2 border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-base font-semibold text-slate-800 placeholder-slate-400 focus:border-emerald-500 focus:bg-white focus:outline-hidden"
-              />
-            </div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              Email
+            </label>
+            <input
+              type="email"
+              required
+              autoComplete="email"
+              placeholder="name@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#059669] focus:outline-none focus:ring-2 focus:ring-emerald-600/15 transition-colors duration-150"
+            />
           </div>
 
           {mode !== 'forgot' && (
             <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="block text-xs font-extrabold text-slate-700">Slaptažodis</label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-semibold text-slate-700">
+                  Password
+                </label>
                 {mode === 'signin' && (
                   <button
                     type="button"
                     onClick={() => {
                       setMode('forgot');
                       setError(null);
+                      setSuccessMsg(null);
                     }}
-                    className="text-xs font-bold text-emerald-600 hover:underline"
+                    className="text-xs font-medium text-slate-500 hover:text-slate-900 transition-colors duration-150 cursor-pointer"
                   >
-                    Pamiršote?
+                    Forgot password?
                   </button>
                 )}
               </div>
-              <div className="relative">
-                <Lock className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
-                <input
-                  type="password"
-                  required
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-2xl border-2 border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-base font-semibold text-slate-800 placeholder-slate-400 focus:border-emerald-500 focus:bg-white focus:outline-hidden"
-                />
-              </div>
+              <input
+                type="password"
+                required
+                autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                placeholder="••••••••"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#059669] focus:outline-none focus:ring-2 focus:ring-emerald-600/15 transition-colors duration-150"
+              />
             </div>
           )}
 
           <button
             type="submit"
             disabled={isSubmitting}
-            className="btn-3d btn-green-3d mt-2 w-full py-3 text-center text-sm font-black tracking-wide cursor-pointer"
+            className="mt-1 flex h-11 w-full items-center justify-center rounded-xl bg-[#059669] px-4 text-sm font-semibold text-white hover:bg-emerald-700 active:scale-[0.99] transition-all duration-150 cursor-pointer disabled:opacity-50"
           >
-            {isSubmitting ? 'Kraunama...' : mode === 'signin' ? 'PRISIJUNGTI' : mode === 'signup' ? 'SUKURTI PASKYRĄ' : 'SIŲSTI NUORODĄ'}
+            {isSubmitting
+              ? 'Please wait...'
+              : mode === 'signin'
+              ? 'Sign in'
+              : mode === 'signup'
+              ? 'Create account'
+              : 'Send reset link'}
           </button>
-
-          {mode !== 'forgot' && (
-            <p className="mt-2.5 text-center text-[11px] leading-relaxed text-slate-400 font-medium">
-              Prisijungdami sutinkate su{' '}
-              <a href="/terms" target="_blank" rel="noopener noreferrer" className="font-bold text-slate-600 underline hover:text-emerald-600">
-                Sąlygomis
-              </a>
-              ,{' '}
-              <a href="/privacy" target="_blank" rel="noopener noreferrer" className="font-bold text-slate-600 underline hover:text-emerald-600">
-                Privatumo politika
-              </a>{' '}
-              ir sutinkate gauti kasdienius mokymosi priminimus bei naujienas.
-            </p>
-          )}
         </form>
 
-        {/* Mode Switcher */}
-        <div className="mt-5 text-center text-xs font-bold text-slate-500">
-          {mode === 'signin' && (
-            <p>
-              Dar neturite paskyros?{' '}
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('signup');
-                  setError(null);
-                }}
-                className="text-emerald-600 hover:underline font-extrabold"
-              >
-                Užsiregistruokite čia
-              </button>
-            </p>
-          )}
+        {/* Footer Mode Switcher & Legal */}
+        <div className="mt-5 pt-4 border-t border-slate-100 space-y-3 text-center">
+          <div className="text-xs text-slate-500">
+            {mode === 'signin' && (
+              <>
+                Don&apos;t have an account?{' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('signup');
+                    setError(null);
+                    setSuccessMsg(null);
+                  }}
+                  className="font-semibold text-[#059669] hover:text-emerald-700 transition-colors cursor-pointer"
+                >
+                  Sign up
+                </button>
+              </>
+            )}
 
-          {mode === 'signup' && (
-            <p>
-              Jau turite paskyrą?{' '}
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('signin');
-                  setError(null);
-                }}
-                className="text-emerald-600 hover:underline font-extrabold"
-              >
-                Prisijunkite čia
-              </button>
-            </p>
-          )}
+            {mode === 'signup' && (
+              <>
+                Already have an account?{' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('signin');
+                    setError(null);
+                    setSuccessMsg(null);
+                  }}
+                  className="font-semibold text-[#059669] hover:text-emerald-700 transition-colors cursor-pointer"
+                >
+                  Sign in
+                </button>
+              </>
+            )}
 
-          {mode === 'forgot' && (
-            <p>
-              Prisiminėte slaptažodį?{' '}
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('signin');
-                  setError(null);
-                }}
-                className="text-emerald-600 hover:underline font-extrabold"
+            {mode === 'forgot' && (
+              <>
+                Remembered your password?{' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('signin');
+                    setError(null);
+                    setSuccessMsg(null);
+                  }}
+                  className="font-semibold text-[#059669] hover:text-emerald-700 transition-colors cursor-pointer"
+                >
+                  Back to sign in
+                </button>
+              </>
+            )}
+          </div>
+
+          {mode !== 'forgot' && (
+            <p className="text-[11px] leading-relaxed text-slate-400">
+              By continuing, you agree to our{' '}
+              <Link
+                href="/terms"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-slate-500 underline underline-offset-2 hover:text-slate-800"
               >
-                Grįžti į prisijungimą
-              </button>
+                Terms
+              </Link>{' '}
+              and{' '}
+              <Link
+                href="/privacy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-slate-500 underline underline-offset-2 hover:text-slate-800"
+              >
+                Privacy Policy
+              </Link>
+              .
             </p>
           )}
         </div>
