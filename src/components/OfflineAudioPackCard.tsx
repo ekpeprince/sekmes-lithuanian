@@ -5,7 +5,7 @@ import { Volume2, Loader2, CheckCircle2, Trash2 } from 'lucide-react';
 import { getOfflineAudioStats, downloadOfflineAudioPack, clearOfflineAudioPack, OfflineAudioStats } from '@/lib/offlineAudio';
 import { sounds } from '@/lib/audio';
 
-export const OfflineAudioPackCard: React.FC = () => {
+export const OfflineAudioPackCard: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
   const [stats, setStats] = useState<OfflineAudioStats>({
     totalPhrases: 0,
@@ -81,7 +81,13 @@ export const OfflineAudioPackCard: React.FC = () => {
     : 0;
 
   return (
-    <div className="bg-white border-2 border-slate-200/90 rounded-2xl px-3.5 py-2.5 flex items-center justify-between shadow-2xs">
+    <div
+      className={
+        embedded
+          ? 'px-4 py-3 flex items-center justify-between gap-3'
+          : 'bg-white border border-slate-200/80 rounded-2xl px-4 py-3 flex items-center justify-between gap-3'
+      }
+    >
       {/* Left side */}
       <div className="flex items-center gap-2.5 min-w-0">
         <div className="w-8 h-8 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center text-sm shrink-0">

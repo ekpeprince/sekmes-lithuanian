@@ -25,6 +25,8 @@ import {
   FileText,
   LogIn,
   LogOut,
+  ArrowRight,
+  Coins,
 } from 'lucide-react';
 import { useGame } from '@/context/GameContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -141,8 +143,8 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
           </div>
         </div>
 
-        {/* Utility Icons (Reminders & Settings) */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        {/* Utility Icons (Desktop only; mobile uses clean Profile top header) */}
+        <div className="hidden md:flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={onOpenNotifications}
@@ -281,23 +283,23 @@ export const StellarRewardsCard: React.FC<StellarRewardsCardProps> = ({
       aria-label="Stellar Mainnet $LABAS Rewards"
       className="rounded-3xl bg-white border border-slate-200/90 p-5 sm:p-6 shadow-2xs"
     >
-      {/* Clean Header Row */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="h-9 w-9 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-emerald-600 shrink-0">
+      {/* Clean Header — Row 1: Title + Status Pill; Row 2: Subtitle + Wallet Address */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex items-start gap-2.5 min-w-0">
+          <div className="h-9 w-9 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-emerald-600 shrink-0 mt-0.5">
             <StellarMark className="w-4 h-4" />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm sm:text-base font-black text-slate-900">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm sm:text-base font-bold tracking-tight text-slate-900">
                 $LABAS Balance
               </h2>
-              <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+              <span className="rounded-full bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 shrink-0">
                 {walletActivated ? 'Mainnet Active' : 'Gasless Hybrid'}
               </span>
             </div>
-            <p className="text-[11px] text-slate-400 font-medium">
-              Auto-earned (100 XP = 1 $LABAS) • Withdraw at 5.00 $LABAS
+            <p className="text-xs text-slate-500 mt-0.5 leading-snug">
+              100 XP = 1 $LABAS • Withdraw at 5.00 $LABAS
             </p>
           </div>
         </div>
@@ -305,13 +307,13 @@ export const StellarRewardsCard: React.FC<StellarRewardsCardProps> = ({
         <button
           type="button"
           onClick={onOpenWalletModal}
-          className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-bold transition-colors cursor-pointer shrink-0 ${
+          className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 h-10 text-xs font-semibold transition-colors duration-150 cursor-pointer shrink-0 self-start sm:self-auto ${
             linkedWallet
-              ? 'bg-slate-100 hover:bg-slate-200/80 text-slate-700 font-mono'
+              ? 'bg-slate-100 hover:bg-slate-200/80 text-slate-700 font-mono border border-slate-200/80'
               : 'bg-slate-900 hover:bg-slate-800 text-white'
           }`}
         >
-          <Wallet className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+          <Wallet className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
           {linkedWallet ? (
             <span>
               {linkedWallet.slice(0, 5)}...{linkedWallet.slice(-4)}
@@ -474,46 +476,44 @@ export const StellarRewardsCard: React.FC<StellarRewardsCardProps> = ({
         )}
       </button>
 
-      {/* 5 XLM LOBSTR Activation Sponsor Helper */}
+      {/* 5 XLM LOBSTR Activation Sponsor Helper — Vertical Stack on Mobile */}
       {linkedWallet && (
-        <div className="mt-3 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-950 space-y-2">
-          <div className="flex items-start justify-between gap-2">
-            <div className="space-y-0.5">
-              <span className="font-black flex items-center gap-1 text-amber-900">
-                <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                <span>Does LOBSTR ask to &quot;Top up 5 XLM&quot; to Claim?</span>
-              </span>
-              <p className="text-[11px] text-amber-800 leading-relaxed">
-                LOBSTR requires 5 XLM to claim tokens. Tap below to let LabasApp sponsor your remaining balance for free.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onTopUpLobstr}
-              disabled={isToppingUp}
-              className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-95 text-slate-950 font-black text-xs inline-flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0 disabled:opacity-50 shadow-xs"
-            >
-              {isToppingUp ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Funding...</span>
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-3 h-3 text-slate-950" />
-                  <span>Sponsor 5 XLM Free</span>
-                </>
-              )}
-            </button>
+        <div className="mt-3 p-4 rounded-2xl bg-amber-50/70 border border-amber-200/80 text-xs text-amber-950 flex flex-col gap-3">
+          <div className="space-y-1">
+            <span className="font-bold flex items-center gap-1.5 text-amber-900">
+              <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+              <span>Does LOBSTR ask to &quot;Top up 5 XLM&quot; to claim?</span>
+            </span>
+            <p className="text-xs text-amber-800/90 leading-relaxed">
+              LOBSTR requires 5 XLM to claim tokens. Tap below to let LabasApp sponsor your remaining balance for free.
+            </p>
           </div>
+          <button
+            type="button"
+            onClick={onTopUpLobstr}
+            disabled={isToppingUp}
+            className="w-full h-11 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-[0.99] text-slate-950 font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition-all duration-150 cursor-pointer disabled:opacity-50"
+          >
+            {isToppingUp ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>Funding...</span>
+              </>
+            ) : (
+              <>
+                <Sparkles className="w-3.5 h-3.5 text-slate-950" />
+                <span>Sponsor 5 XLM Free</span>
+              </>
+            )}
+          </button>
           {topUpSuccess && (
-            <div className="p-2 rounded-xl bg-emerald-100/80 border border-emerald-300 text-emerald-900 font-bold text-[11px] flex items-center gap-1.5 animate-fadeIn">
+            <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-medium text-xs flex items-center gap-1.5">
               <Check className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
               <span>{topUpSuccess}</span>
             </div>
           )}
           {topUpError && (
-            <div className="p-2 rounded-xl bg-rose-100 border border-rose-300 text-rose-900 font-medium text-[11px] flex items-center gap-1.5">
+            <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 font-medium text-xs flex items-center gap-1.5">
               <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
               <span>{topUpError}</span>
             </div>
@@ -543,40 +543,42 @@ export const StellarRewardsCard: React.FC<StellarRewardsCardProps> = ({
         </a>
       </div>
 
-      {/* Compact Recent Claims (only visible if user has past claims) */}
+      {/* Compact Recent Claims — Stacked Status Badge (zero collision with heading) */}
       {claimHistory.length > 0 && (
-        <div className="mt-4 pt-3 border-t border-slate-100 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-1">
-            <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              <History className="w-3 h-3" />
+        <div className="mt-4 pt-3.5 border-t border-slate-100 space-y-2.5">
+          <div className="flex flex-col items-start gap-1.5">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              <History className="w-3.5 h-3.5" />
               <span>Recent Claims</span>
             </div>
-            <span className="text-[10px] text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded font-medium border border-emerald-200/60">
-              LOBSTR: Tap Menu (☰) &rarr; Pending to Accept
+            <span className="inline-flex items-center text-[11px] text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-lg font-medium border border-emerald-200/70">
+              LOBSTR: Menu &rarr; Pending to Accept
             </span>
           </div>
-          {claimHistory.slice(0, 2).map((item) => (
-            <div
-              key={item.id || item.transactionHash}
-              className="flex items-center justify-between text-xs text-slate-600"
-            >
-              <span className="font-bold text-emerald-700">
-                +{item.tokenAmount} ${item.assetCode || 'LABAS'} ({item.xpClaimed} XP)
-              </span>
-              <a
-                href={
-                  item.explorerUrl ||
-                  `https://stellar.expert/explorer/public/tx/${item.transactionHash}`
-                }
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-400 hover:text-emerald-600"
+          <div className="divide-y divide-slate-100">
+            {claimHistory.slice(0, 2).map((item) => (
+              <div
+                key={item.id || item.transactionHash}
+                className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-2 text-xs text-slate-600"
               >
-                <span>{item.transactionHash.slice(0, 8)}...</span>
-                <ExternalLink className="w-3 h-3" />
-              </a>
-            </div>
-          ))}
+                <span className="font-semibold text-emerald-700 tabular-nums">
+                  +{item.tokenAmount} ${item.assetCode || 'LABAS'} ({item.xpClaimed} XP)
+                </span>
+                <a
+                  href={
+                    item.explorerUrl ||
+                    `https://stellar.expert/explorer/public/tx/${item.transactionHash}`
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-400 hover:text-emerald-600 shrink-0"
+                >
+                  <span>{item.transactionHash.slice(0, 8)}...</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </section>
@@ -592,7 +594,9 @@ export const MilestonesSection: React.FC<{
 /* ============================================================================
  * MINIMALIST, CLEAN PROFILE PAGE (ProfileDashboard)
  * ========================================================================== */
-export const ProfileDashboard: React.FC = () => {
+export const ProfileDashboard: React.FC<{ mode?: 'profile' | 'wallet' }> = ({
+  mode = 'profile',
+}) => {
   const {
     progress,
     totalPracticeSeconds,
@@ -928,68 +932,9 @@ export const ProfileDashboard: React.FC = () => {
     }
   };
 
-  return (
-    <div className="min-h-screen bg-slate-50 p-4 sm:p-6 pb-24 md:pb-10">
-      <div className="mx-auto max-w-2xl flex flex-col gap-4">
-        {/* Prominent Sign In / Create Account Banner when logged out */}
-        {!authLoading && !user && (
-          <section
-            aria-label="Sign in to LabasApp"
-            className="rounded-3xl bg-white border border-emerald-200/90 p-5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-          >
-            <div className="flex items-start gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-200/80 text-emerald-600 flex items-center justify-center shrink-0">
-                <LogIn className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <h2 className="text-sm sm:text-base font-black text-slate-900">
-                  Sign in to sync your progress
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-                  Save your NŠA A1–A2 curriculum nodes, XP, streaks, and Aistė speaking exams with Apple, Google, or email.
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                sounds.playClick();
-                setShowAuthModal(true);
-              }}
-              className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0"
-            >
-              <LogIn className="w-4 h-4" />
-              <span>Sign In</span>
-            </button>
-          </section>
-        )}
-
-        {/* 1. Profile Identity, Progress & Core Stats */}
-        <ProfileHeader
-          displayName={displayName}
-          level={level}
-          gems={progress.gems}
-          completedCount={completedCount}
-          totalCount={totalCount}
-          completionPercent={completionPercent}
-          tierName={tierConfig.englishName}
-          tierIcon={tierConfig.icon}
-          streakDays={streakDays}
-          timeLearnedFormatted={formatTimeLearned(totalPracticeSeconds)}
-          wordsMasteredCount={wordsMasteredCount}
-          duelsWonCount={duelsWonCount}
-          onOpenNotifications={() => {
-            sounds.playClick();
-            setShowNotificationModal(true);
-          }}
-          onOpenSettings={() => {
-            sounds.playClick();
-            setShowSettingsModal(true);
-          }}
-        />
-
-        {/* 2. Clean $LABAS Rewards Card */}
+  if (mode === 'wallet') {
+    return (
+      <>
         <StellarRewardsCard
           xpBalance={xpBalance}
           internalLabasBalance={internalLabasBalance}
@@ -1020,47 +965,177 @@ export const ProfileDashboard: React.FC = () => {
           onCopyText={handleCopyText}
         />
 
-        {/* 3. Simple Utility Footer (Offline Audio + Community) */}
-        <OfflineAudioPackCard />
+        <StellarWalletModal
+          isOpen={showWalletModal}
+          onClose={() => setShowWalletModal(false)}
+          onSave={handleSaveWalletAddress}
+          initialAddress={linkedWallet}
+        />
 
-        <a
-          href="https://api.whatsapp.com/send?text=Labas!%20I%20am%20learning%20Lithuanian%20on%20LabasApp%20and%20would%20like%20to%20connect%20with%20other%20learners!"
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={() => {
-            logEvent({
-              eventType: 'WHATSAPP_LEAD_CLICK',
-              path: '/profile',
-              metadata: { placement: 'profile_community_card' },
-            });
+        <LabasPerksModal
+          isOpen={showPerksModal}
+          onClose={() => setShowPerksModal(false)}
+        />
+
+        <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} />
+      </>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-50 pb-24 md:pb-10">
+      {/* 0. Clean Mobile Profile Header (Replaces cramped global status pills) */}
+      <header className="md:hidden sticky top-0 z-30 h-14 px-4 bg-white/95 backdrop-blur-md border-b border-slate-200/80 flex items-center justify-between">
+        <h1 className="text-lg font-bold tracking-tight text-slate-900">Profile</h1>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              sounds.playClick();
+              setShowNotificationModal(true);
+            }}
+            className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors duration-150 cursor-pointer"
+            aria-label="Notifications"
+          >
+            <BellRing className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              sounds.playClick();
+              setShowSettingsModal(true);
+            }}
+            className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors duration-150 cursor-pointer"
+            aria-label="Settings"
+          >
+            <Settings className="h-5 w-5" />
+          </button>
+        </div>
+      </header>
+
+      <div className="mx-auto max-w-2xl px-4 pt-4 sm:p-6 flex flex-col gap-3.5">
+        {/* Compact Sign-In Banner when logged out (1-2 lines so stats sit above the fold) */}
+        {!authLoading && !user && (
+          <section
+            aria-label="Sign in to LabasApp"
+            className="rounded-2xl bg-white border border-slate-200/80 px-4 py-3 flex items-center justify-between gap-3"
+          >
+            <div className="min-w-0">
+              <h2 className="text-sm font-semibold text-slate-900 leading-snug">
+                Sign in to sync your progress
+              </h2>
+              <p className="text-xs text-slate-500 truncate mt-0.5">
+                Save NŠA modules, streaks &amp; Aistė sessions across devices.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                sounds.playClick();
+                setShowAuthModal(true);
+              }}
+              className="h-10 px-4 rounded-xl bg-[#059669] hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors duration-150 cursor-pointer shrink-0"
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              <span>Sign in</span>
+            </button>
+          </section>
+        )}
+
+        {/* 1. Profile Identity, Progress & Core Stats */}
+        <ProfileHeader
+          displayName={displayName}
+          level={level}
+          gems={progress.gems}
+          completedCount={completedCount}
+          totalCount={totalCount}
+          completionPercent={completionPercent}
+          tierName={tierConfig.englishName}
+          tierIcon={tierConfig.icon}
+          streakDays={streakDays}
+          timeLearnedFormatted={formatTimeLearned(totalPracticeSeconds)}
+          wordsMasteredCount={wordsMasteredCount}
+          duelsWonCount={duelsWonCount}
+          onOpenNotifications={() => {
+            sounds.playClick();
+            setShowNotificationModal(true);
           }}
-          className="rounded-2xl bg-white border border-slate-200/90 px-4 py-3 flex items-center justify-between hover:border-emerald-300 transition-colors text-xs font-bold text-slate-700"
-        >
-          <span className="flex items-center gap-2.5">
-            <MessageCircle className="h-4 w-4 text-emerald-600" />
-            <span>Join Lithuanian Learners on WhatsApp</span>
-          </span>
-          <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
-        </a>
+          onOpenSettings={() => {
+            sounds.playClick();
+            setShowSettingsModal(true);
+          }}
+        />
 
-        {/* 4. Legal & Account Management (App Store & Google Play Compliance) */}
-        <section
-          aria-label="Account & Legal"
-          className="rounded-2xl bg-white border border-slate-200/90 p-4 space-y-3"
+        {/* 2. Clean $LABAS Balance Summary Card (Routes to dedicated $LABAS tab) */}
+        <Link
+          href="/token"
+          onClick={() => sounds.playClick()}
+          className="rounded-2xl bg-white border border-slate-200/80 hover:border-emerald-300/80 px-4 py-3.5 flex items-center justify-between gap-3 transition-colors duration-150 group"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-600">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="h-10 w-10 rounded-xl bg-emerald-50 border border-emerald-200/70 flex items-center justify-center text-[#059669] shrink-0">
+              <Coins className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <span className="text-xs font-medium text-slate-500 block leading-tight">
+                $LABAS Balance
+              </span>
+              <span className="text-base font-bold text-slate-900 tabular-nums leading-snug">
+                {internalLabasBalance.toFixed(2)} $LABAS
+              </span>
+            </div>
+          </div>
+
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#059669] group-hover:text-emerald-700 shrink-0">
+            <span>Open Wallet</span>
+            <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform duration-150" />
+          </span>
+        </Link>
+
+        {/* 3. Grouped Utility, Community & Legal List (Hairline dividers instead of floating cards) */}
+        <section
+          aria-label="Preferences, Community & Legal"
+          className="rounded-2xl bg-white border border-slate-200/80 divide-y divide-slate-100 overflow-hidden"
+        >
+          {/* Row 1: Offline Audio */}
+          <OfflineAudioPackCard embedded />
+
+          {/* Row 2: WhatsApp Community */}
+          <a
+            href="https://api.whatsapp.com/send?text=Labas!%20I%20am%20learning%20Lithuanian%20on%20LabasApp%20and%20would%20like%20to%20connect%20with%20other%20learners!"
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => {
+              logEvent({
+                eventType: 'WHATSAPP_LEAD_CLICK',
+                path: '/profile',
+                metadata: { placement: 'profile_community_card' },
+              });
+            }}
+            className="px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors duration-150 text-xs font-semibold text-slate-700"
+          >
+            <span className="flex items-center gap-2.5 min-w-0">
+              <MessageCircle className="h-4 w-4 text-[#059669] shrink-0" />
+              <span className="truncate">Join Lithuanian Learners on WhatsApp</span>
+            </span>
+            <ExternalLink className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+          </a>
+
+          {/* Row 3: Privacy & Terms */}
+          <div className="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs font-medium text-slate-600">
             <div className="flex items-center gap-3">
               <Link
                 href="/privacy"
-                className="inline-flex items-center gap-1 hover:text-emerald-600 transition-colors"
+                className="inline-flex items-center gap-1.5 hover:text-slate-900 transition-colors"
               >
                 <ShieldCheck className="h-3.5 w-3.5 text-slate-400" />
                 <span>Privacy Policy</span>
               </Link>
-              <span className="text-slate-300">•</span>
+              <span className="text-slate-200">•</span>
               <Link
                 href="/terms"
-                className="inline-flex items-center gap-1 hover:text-emerald-600 transition-colors"
+                className="inline-flex items-center gap-1.5 hover:text-slate-900 transition-colors"
               >
                 <FileText className="h-3.5 w-3.5 text-slate-400" />
                 <span>Terms of Service</span>
@@ -1075,12 +1150,12 @@ export const ProfileDashboard: React.FC = () => {
                     sounds.playClick();
                     await signOut();
                   }}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   <span>Sign Out</span>
                 </button>
-                <span className="text-slate-300">•</span>
+                <span className="text-slate-200">•</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -1089,7 +1164,7 @@ export const ProfileDashboard: React.FC = () => {
                     setDeleteSuccess(false);
                     setShowDeleteModal(true);
                   }}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-600 hover:text-rose-700 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 hover:text-rose-700 transition-colors cursor-pointer"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   <span>Delete Account</span>
@@ -1099,7 +1174,7 @@ export const ProfileDashboard: React.FC = () => {
           </div>
 
           {deleteSuccess && (
-            <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-800 flex items-center gap-2">
+            <div className="px-4 py-3 bg-emerald-50 text-xs font-medium text-emerald-800 flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
               <span>Your account and all cloud progress have been permanently deleted.</span>
             </div>

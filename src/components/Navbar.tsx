@@ -26,11 +26,12 @@ export const Navbar: React.FC = () => {
     return null;
   }
 
-  // Hide global top navigation bar on mobile for Aistė chat (/tutor) and League (/league, /leaderboard)
+  // Hide global top navigation bar on mobile for Aistė chat (/tutor), League (/league, /leaderboard), and Profile (/profile)
   const hideMobileNavbar =
     pathname.startsWith('/tutor') ||
     pathname.startsWith('/league') ||
-    pathname.startsWith('/leaderboard');
+    pathname.startsWith('/leaderboard') ||
+    pathname.startsWith('/profile');
 
   return (
     <>

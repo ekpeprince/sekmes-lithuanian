@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { ProfileDashboard } from '@/components/profile/ProfileDashboard';
 import {
   ExternalLink,
   Copy,
@@ -49,8 +50,10 @@ export default function TokenPortalPage() {
 
   return (
     <div className="flex-1 w-full bg-[#f7fafc] min-h-screen text-slate-800 antialiased">
-      <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 pt-8 sm:pt-14 pb-24 space-y-10">
-        
+      <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 pt-5 sm:pt-10 pb-24 space-y-8">
+        {/* Interactive $LABAS Wallet Card (Mobile-first stacked layout) */}
+        <ProfileDashboard mode="wallet" />
+
         {/* =====================================================================
          * 1. CLEAN HERO (FOCUSED, ORGANIC, DECLUTTERED)
          * =================================================================== */}
