@@ -136,9 +136,23 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             : Number((Math.max(0, mergedXpBalance) / 100).toFixed(4));
 
           const mergedStreak = Math.max(prev.streak, cloudProg.streak || 0);
+
+          // Deduplicate and merge local + cloud mistakesBank (newest first, max 50)
+          const mistakeMap = new Map<string, import('@/types/lesson').MistakeItem>();
+          for (const item of [...(cloudProg.mistakesBank || []), ...(prev.mistakesBank || [])]) {
+            const existing = mistakeMap.get(item.id);
+            if (!existing || (item.timestamp || 0) >= (existing.timestamp || 0)) {
+              mistakeMap.set(item.id, item);
+            }
+          }
+          const mergedMistakesBank = Array.from(mistakeMap.values())
+            .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
+            .slice(0, 50);
+
           const merged: UserProgress = {
             ...prev,
             ...cloudProg,
+            mistakesBank: mergedMistakesBank,
             xp: mergedXpBalance,
             xpBalance: mergedXpBalance,
             internalLabasBalance: mergedInternalLabas,
@@ -260,6 +274,7 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const addMistake = (mistake: Omit<import('@/types/lesson').MistakeItem, 'timestamp'>) => {
     const updatedProg = recordMistake(mistake);
     setProgress(updatedProg);
+    syncToCloudIfUser(updatedProg);
   };
 
   const resolveMistakeById = (id: string) => {

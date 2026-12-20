@@ -31,6 +31,7 @@ import {
 import { DiacriticQuickBar } from '@/components/DiacriticQuickBar';
 import { AuthModal } from '@/components/AuthModal';
 import { useAuth } from '@/contexts/AuthContext';
+import { useGame } from '@/context/GameContext';
 import { sounds } from '@/lib/audio';
 import { haptics } from '@/lib/haptics';
 
@@ -98,6 +99,7 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
   onComplete,
 }) => {
   const { user, loading: authLoading } = useAuth();
+  const { addMistake } = useGame();
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [guestResultSaved, setGuestResultSaved] = useState(false);
   const [currentIdx, setCurrentIdx] = useState(0);
@@ -317,6 +319,14 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
       setComboStreak(0);
       haptics.error();
       sounds.playError();
+      addMistake({
+        id: `${module.id}_${node.id}_${exercise.id}`,
+        exercisePrompt: `${exercise.promptLt} (${exercise.promptEn})`,
+        correctAnswer: exercise.correctAnswer,
+        userAnswer: answer.trim(),
+        explanation: exercise.explanation,
+        audioText: exercise.audioTextLt || exercise.correctAnswer,
+      });
       void fetchRagExplanation(answer);
     }
   };
@@ -357,6 +367,16 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
         sounds.playSuccess();
       } else {
         sounds.playError();
+        if (graded.correctedLithuanian) {
+          addMistake({
+            id: `${module.id}_${node.id}_${exercise.id}`,
+            exercisePrompt: `${exercise.writingPrompt.title}: ${exercise.writingPrompt.instructions}`,
+            correctAnswer: graded.correctedLithuanian,
+            userAnswer: writingText.trim(),
+            explanation: graded.examinerNote || exercise.explanation,
+            audioText: graded.correctedLithuanian,
+          });
+        }
       }
     } catch {
       setWritingError('Network error while grading. Please try again.');

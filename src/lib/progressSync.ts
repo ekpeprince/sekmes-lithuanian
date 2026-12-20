@@ -75,6 +75,9 @@ export async function saveProgressToCloud(
         duelsWonCount: progress.duelsWonCount || 0,
         wordsMasteredCount: progress.wordsMasteredCount || 0,
         totalPracticeSeconds: progress.totalPracticeSeconds || 0,
+        mistakesBank: Array.isArray(progress.mistakesBank)
+          ? progress.mistakesBank.slice(0, 50)
+          : [],
       },
       updatedAt: serverTimestamp(),
     };
@@ -167,6 +170,9 @@ export async function loadProgressFromCloud(
           typeof data.voiceDrillsCompleted === 'number'
             ? data.voiceDrillsCompleted
             : nested.voiceDrillsCompleted ?? 0,
+        ...(Array.isArray(nested.mistakesBank)
+          ? { mistakesBank: nested.mistakesBank }
+          : {}),
       };
     }
   } catch (error: unknown) {
