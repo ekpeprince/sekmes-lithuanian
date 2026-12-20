@@ -315,56 +315,97 @@ export default function PracticePage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 py-6 sm:py-8 px-4 sm:px-8 pb-24">
-      <div className="mx-auto max-w-4xl">
-        {/* Back to Hub Button when in sub-tab */}
+    <div className="min-h-screen bg-slate-50 pb-24">
+      {/* Clean Mobile-Only 56px Sticky Header (matches Profile & Aistė) */}
+      <header className="sticky top-0 z-30 flex md:hidden items-center justify-between h-14 px-4 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
+        {activeTab !== 'hub' ? (
+          <button
+            type="button"
+            onClick={() => {
+              sounds.playClick();
+              setActiveTab('hub');
+            }}
+            className="inline-flex items-center gap-1.5 min-h-[44px] -ml-1.5 px-1.5 text-sm font-semibold text-slate-700 hover:text-slate-900 transition-colors cursor-pointer"
+          >
+            <ChevronLeft className="h-4 w-4 text-slate-500" />
+            <span>Practice</span>
+          </button>
+        ) : (
+          <h1 className="text-lg font-bold tracking-tight text-slate-900">Practice</h1>
+        )}
+
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-slate-50 border border-slate-200/80 text-xs font-semibold text-slate-800 tabular-nums">
+            <Heart className="h-3.5 w-3.5 fill-rose-500 text-rose-500 shrink-0" />
+            <span>{progress.hearts}/5</span>
+          </div>
+          {progress.hearts < 5 && (
+            <button
+              type="button"
+              onClick={() => refillHearts()}
+              className="inline-flex items-center h-8 px-3 rounded-lg bg-[#059669] hover:bg-[#047857] text-white text-xs font-semibold transition-colors duration-150 cursor-pointer"
+            >
+              Refill
+            </button>
+          )}
+        </div>
+      </header>
+
+      <div className="mx-auto max-w-4xl px-4 sm:px-8 pt-5 sm:pt-8">
+        {/* Back to Hub Button on Desktop when in sub-tab */}
         {activeTab !== 'hub' && (
-          <div className="mb-6">
+          <div className="hidden md:block mb-5">
             <button
               type="button"
               onClick={() => {
                 sounds.playClick();
                 setActiveTab('hub');
               }}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 transition py-2 px-3.5 rounded-xl bg-white border border-slate-200 shadow-2xs cursor-pointer active:scale-95"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors duration-150 py-2 px-3 rounded-xl bg-white border border-slate-200/80 hover:border-slate-300 cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
-              <span>Back to Practice Hub</span>
+              <span>Back to Practice</span>
             </button>
           </div>
         )}
 
-        {/* Practice Gym Header (Default interface chrome in English) */}
-        <div className="mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        {/* Practice Header (Desktop & Subtitle) */}
+        <div className="mb-6 sm:mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 mb-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-100 text-sky-600">
-                <Dumbbell className="h-5 w-5" />
+            <div className="hidden md:flex items-center gap-2 mb-1.5">
+              <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-emerald-50 border border-emerald-200/70 text-[#059669]">
+                <Dumbbell className="h-3.5 w-3.5" />
               </span>
-              <span className="text-xs font-black uppercase tracking-wider text-sky-600">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#059669]">
                 Practice Gym
               </span>
             </div>
-            <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
-              Mastery & Practice Drills
+            <h1 className="hidden md:block text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+              Mastery &amp; Practice Drills
             </h1>
-            <p className="mt-1 text-sm text-slate-600 font-medium">
-              Sharpen your speed, review flashcards, and clear missed mistakes with zero heart penalty!
+            <p className="text-sm text-slate-500 leading-relaxed md:mt-1">
+              Sharpen your speed, review flashcards, and clear missed mistakes with zero heart penalty.
             </p>
           </div>
 
-          {/* Quick Hearts Refill Action */}
-          <div className="flex items-center gap-3 bg-white p-2.5 rounded-2xl border border-slate-200 shadow-xs">
-            <div className="flex items-center gap-1.5 px-3 font-black text-rose-500">
-              <Heart className="h-5 w-5 fill-rose-500" />
+          {/* Desktop Hearts & Refill Bar */}
+          <div className="hidden md:flex items-center gap-2.5 bg-white px-3 py-2 rounded-xl border border-slate-200/80 shrink-0">
+            <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-800 tabular-nums">
+              <Heart className="h-4 w-4 fill-rose-500 text-rose-500" />
               <span>{progress.hearts}/5</span>
             </div>
+            <div className="h-4 w-px bg-slate-200/80" aria-hidden="true" />
             <button
               type="button"
               onClick={() => refillHearts()}
-              className="btn-tactile px-3.5 py-2 rounded-xl bg-rose-500 border-b-4 border-rose-700 active:border-b-0 text-white font-black text-xs uppercase tracking-wider shadow-xs cursor-pointer"
+              disabled={progress.hearts >= 5}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-150 ${
+                progress.hearts >= 5
+                  ? 'bg-slate-50 text-slate-400 cursor-default'
+                  : 'bg-[#059669] hover:bg-[#047857] text-white cursor-pointer'
+              }`}
             >
-              Refill Hearts
+              {progress.hearts >= 5 ? 'Full' : 'Refill Hearts'}
             </button>
           </div>
         </div>

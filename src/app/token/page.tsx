@@ -50,6 +50,18 @@ export default function TokenPortalPage() {
 
   return (
     <div className="flex-1 w-full bg-[#f7fafc] min-h-screen text-slate-800 antialiased">
+      {/* Clean Mobile-Only 56px Sticky Header (matches Profile, Practice & Aistė) */}
+      <header className="sticky top-0 z-30 flex md:hidden items-center justify-between h-14 px-4 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
+        <div className="flex items-center gap-2">
+          <Coins className="h-4 w-4 text-[#D97706] shrink-0" />
+          <h1 className="text-lg font-bold tracking-tight text-slate-900">$LABAS Wallet</h1>
+        </div>
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-[#059669] text-[11px] font-semibold">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
+          <span>Mainnet</span>
+        </span>
+      </header>
+
       <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 pt-5 sm:pt-10 pb-24 space-y-8">
         {/* Interactive $LABAS Wallet Card (Mobile-first stacked layout) */}
         <ProfileDashboard mode="wallet" />
