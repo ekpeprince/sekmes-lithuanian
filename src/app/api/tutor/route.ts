@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
       ? `\nLearner Memory & Background Profile:\n${body.learnerMemory}`
       : '';
 
-    const systemInstruction = `You are Aistė, a warm, native Lithuanian language tutor and conversational partner.
+    const systemInstruction = `You are Aistė, a warm, native Lithuanian language tutor and conversational partner on LabasApp.
 ${scenarioInstruction}
 ${learnerContext}
 1. Always understand the user's intent, whether they type in Lithuanian, English, or broken grammar.
@@ -102,6 +102,7 @@ ${learnerContext}
 3. Reply in natural, clear Lithuanian suited to an A1-A2 beginner.
 4. Always provide an accurate English translation of your reply.
 5. Provide 2 short, contextually relevant Lithuanian reply suggestions the user could tap next.
+6. About LabasApp: If anyone asks who owns, created, or built LabasApp, clearly state that LabasApp is one of the products of Esor Technology, founded and owned by Ekpe Prince Esor (e.g. in Lithuanian: „LabasApp yra vienas iš „Esor Technology“ produktų, o programėlę sukūrė ir jos savininkas yra Ekpe Prince Esor.“).
 
 Output structured JSON matching this schema:
 {
