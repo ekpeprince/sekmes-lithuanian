@@ -30,6 +30,7 @@ import {
   ChevronDown,
   GraduationCap,
   Award,
+  Loader2,
 } from 'lucide-react';
 import { sounds } from '@/lib/audio';
 import { AisteLiveCallModal } from '@/components/AisteLiveCallModal';
@@ -420,6 +421,8 @@ export default function TutorPage() {
     { lt: 'Išmokyk mane naują žodį', en: 'Teach me a new word' },
   ]);
   const [showEnglishMap, setShowEnglishMap] = useState<Record<string, boolean>>({});
+  const [translatingMap, setTranslatingMap] = useState<Record<string, boolean>>({});
+  const inFlightTranslationsRef = useRef<Set<string>>(new Set());
   const [isRecording, setIsRecording] = useState(false);
   const [audioPlayingId, setAudioPlayingId] = useState<string | null>(null);
 
@@ -548,9 +551,90 @@ export default function TutorPage() {
     }
   };
 
-  // Toggle English translation visibility
-  const toggleEnglish = (id: string) => {
-    setShowEnglishMap((prev) => ({ ...prev, [id]: !prev[id] }));
+  // Fetch and cache English translation for an Aistė message (background or on-demand)
+  const translateAssistantMessage = async (
+    messageId: string,
+    textLt: string,
+    revealAfter = false
+  ) => {
+    const cleanText = textLt.trim();
+    if (!cleanText) return;
+    if (inFlightTranslationsRef.current.has(messageId)) {
+      if (revealAfter) {
+        setShowEnglishMap((prev) => ({ ...prev, [messageId]: true }));
+      }
+      return;
+    }
+
+    inFlightTranslationsRef.current.add(messageId);
+    setTranslatingMap((prev) => ({ ...prev, [messageId]: true }));
+
+    try {
+      const res = await fetch('/api/translate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: cleanText }),
+      });
+
+      if (!res.ok) return;
+      const data = (await res.json()) as { translation?: string };
+      const translation = data.translation?.trim();
+      if (!translation) return;
+
+      setMessages((prev) => {
+        let changed = false;
+        const next = prev.map((m) => {
+          if (m.id === messageId) {
+            changed = true;
+            return { ...m, textEn: translation };
+          }
+          return m;
+        });
+
+        if (changed) {
+          const currentSessionId = activeSessionId || getActiveSessionId();
+          if (currentSessionId) {
+            const stored = getSession(currentSessionId);
+            saveSession({
+              id: currentSessionId,
+              title: stored?.title || 'Live Call with Aistė',
+              createdAt: stored?.createdAt || getTimestampNow(),
+              updatedAt: getTimestampNow(),
+              messages: convertToTutorMessages(next),
+            });
+            setSessionsList(getSessions());
+          }
+        }
+        return next;
+      });
+
+      if (revealAfter) {
+        setShowEnglishMap((prev) => ({ ...prev, [messageId]: true }));
+      }
+    } catch (err) {
+      console.warn('Translation fetch error:', err);
+    } finally {
+      inFlightTranslationsRef.current.delete(messageId);
+      setTranslatingMap((prev) => {
+        const next = { ...prev };
+        delete next[messageId];
+        return next;
+      });
+    }
+  };
+
+  // Toggle English translation visibility (triggers on-demand translation if missing)
+  const toggleEnglish = (msg: Message) => {
+    const currentlyVisible = Boolean(showEnglishMap[msg.id]);
+    if (currentlyVisible) {
+      setShowEnglishMap((prev) => ({ ...prev, [msg.id]: false }));
+      return;
+    }
+
+    setShowEnglishMap((prev) => ({ ...prev, [msg.id]: true }));
+    if (!msg.textEn?.trim() && msg.textLt?.trim()) {
+      void translateAssistantMessage(msg.id, msg.textLt, true);
+    }
   };
 
   // Initialize custom scenario via API with long-term memory
@@ -936,6 +1020,7 @@ export default function TutorPage() {
     assistantText?: string;
   }) => {
     const appended: Message[] = [];
+    let assistantMsgId: string | null = null;
     if (userText) {
       appended.push({
         id: createMessageId('live-usr'),
@@ -945,8 +1030,9 @@ export default function TutorPage() {
       });
     }
     if (assistantText) {
+      assistantMsgId = createMessageId('live-ast');
       appended.push({
-        id: createMessageId('live-ast'),
+        id: assistantMsgId,
         role: 'assistant',
         textLt: assistantText,
         timestamp: getCurrentTimestamp(),
@@ -981,6 +1067,11 @@ export default function TutorPage() {
       }
       return next;
     });
+
+    // Lightweight background translation after Live voice turn commits (zero voice latency)
+    if (assistantMsgId && assistantText) {
+      void translateAssistantMessage(assistantMsgId, assistantText, false);
+    }
 
     if (userText) {
       recordVoiceDrill(5, `live_call_${scenario}`);
@@ -1462,23 +1553,37 @@ export default function TutorPage() {
                       </div>
                     )}
 
-                    {/* Middle (conditional): Expanded English translation */}
-                    {msg.textEn && showEnglishMap[msg.id] && (
+                    {/* Middle (conditional): Expanded English translation or inline loading state */}
+                    {showEnglishMap[msg.id] && (
                       <div className="bg-slate-50 text-xs text-slate-600 p-2 rounded-xl border border-slate-100 mt-2 animate-in fade-in">
-                        &ldquo;{msg.textEn}&rdquo;
+                        {msg.textEn ? (
+                          <>&ldquo;{msg.textEn}&rdquo;</>
+                        ) : translatingMap[msg.id] ? (
+                          <span className="inline-flex items-center gap-1.5 text-slate-500">
+                            <Loader2 className="w-3 h-3 animate-spin text-emerald-600" />
+                            <span>Translating...</span>
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">Translation unavailable.</span>
+                        )}
                       </div>
                     )}
 
                     {/* Bottom Action Row */}
                     <div className="flex items-center justify-between pt-2.5 mt-2 border-t border-slate-100">
-                      {/* Left: "Show translation" toggle */}
-                      {msg.textEn ? (
+                      {/* Left: Always show "Show translation" toggle on Aistė's messages */}
+                      {msg.textLt ? (
                         <button
                           type="button"
-                          onClick={() => toggleEnglish(msg.id)}
-                          className="text-[11px] font-bold text-slate-400 hover:text-slate-600 cursor-pointer transition select-none"
+                          onClick={() => toggleEnglish(msg)}
+                          disabled={Boolean(translatingMap[msg.id] && showEnglishMap[msg.id])}
+                          className="text-[11px] font-bold text-slate-400 hover:text-slate-600 cursor-pointer transition select-none disabled:opacity-60"
                         >
-                          {showEnglishMap[msg.id] ? 'Hide translation' : 'Show translation'}
+                          {translatingMap[msg.id] && showEnglishMap[msg.id]
+                            ? 'Translating...'
+                            : showEnglishMap[msg.id]
+                            ? 'Hide translation'
+                            : 'Show translation'}
                         </button>
                       ) : (
                         <div />
