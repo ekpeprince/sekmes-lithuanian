@@ -43,13 +43,19 @@ export async function POST(req: NextRequest) {
     const userDocRef = adminDb.collection('users').doc(uid);
     await adminDb.recursiveDelete(userDocRef);
 
-    // 3. Clean up any legacy league leaderboard docs if present
+    // 3. Clean up any legacy league leaderboard docs & auth-linked telemetry events if present
     const legacyTiers = ['Geležis', 'Gelezis', 'Bronza', 'Sidabras', 'Auksas', 'Gintaras', 'Deimantas'];
-    await Promise.allSettled(
-      legacyTiers.map((tier) =>
+    await Promise.allSettled([
+      ...legacyTiers.map((tier) =>
         adminDb.collection('leaderboard').doc(tier).collection('members').doc(uid).delete()
-      )
-    );
+      ),
+      adminDb
+        .collection('user_events')
+        .where('authUid', '==', uid)
+        .limit(500)
+        .get()
+        .then((snap) => Promise.all(snap.docs.map((d) => d.ref.delete()))),
+    ]);
 
     // 4. Permanently delete the Firebase Auth account
     await adminAuth.deleteUser(uid);
