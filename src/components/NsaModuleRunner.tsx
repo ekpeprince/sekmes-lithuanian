@@ -963,16 +963,84 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
               {/* NODE 4 PRODUCTION: WRITING TASK */}
               {exercise.type === 'writing' && exercise.writingPrompt ? (
                 <div className="space-y-3">
-                  <ul className="space-y-1.5 bg-slate-50 border border-slate-200/70 rounded-xl p-3.5">
-                    {exercise.writingPrompt.bulletPoints.map((bp, i) => (
-                      <li key={i} className="text-xs text-slate-700 flex items-start gap-2">
-                        <span className="w-4 h-4 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
-                          {i + 1}
-                        </span>
-                        <span>{bp}</span>
-                      </li>
-                    ))}
+                  {/* Task Instructions (A1-first bilingual) */}
+                  <div className="space-y-1">
+                    {module.cefr === 'A1' && exercise.writingPrompt.instructionsEn ? (
+                      <>
+                        <p className="text-xs sm:text-sm font-medium text-slate-800 leading-relaxed">
+                          {exercise.writingPrompt.instructionsEn}
+                        </p>
+                        <p className="text-xs text-slate-500 leading-relaxed">
+                          {exercise.writingPrompt.instructions}
+                        </p>
+                      </>
+                    ) : (
+                      <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                        {exercise.writingPrompt.instructions}
+                      </p>
+                    )}
+                  </div>
+
+                  <ul className="space-y-2 bg-slate-50 border border-slate-200/70 rounded-xl p-3.5">
+                    {exercise.writingPrompt.bulletPoints.map((bp, i) => {
+                      const enBullet = exercise.writingPrompt?.bulletPointsEn?.[i];
+                      return (
+                        <li key={i} className="text-xs text-slate-700 flex items-start gap-2">
+                          <span className="w-4 h-4 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                            {i + 1}
+                          </span>
+                          {module.cefr === 'A1' && enBullet ? (
+                            <div className="min-w-0">
+                              <div className="text-xs font-semibold text-slate-800 leading-snug">
+                                {enBullet}
+                              </div>
+                              <div className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                                {bp}
+                              </div>
+                            </div>
+                          ) : (
+                            <span>{bp}</span>
+                          )}
+                        </li>
+                      );
+                    })}
                   </ul>
+
+                  {/* Guided Starter Template (Fill in the brackets) */}
+                  {exercise.writingPrompt.starterTemplateLt && !node.hideHints && (
+                    <div className="rounded-xl bg-emerald-50/60 border border-emerald-200/80 p-3 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                          Starter Template (Fill in the brackets)
+                        </span>
+                        <button
+                          type="button"
+                          disabled={submitted || isGradingWriting}
+                          onClick={() => {
+                            const template = exercise.writingPrompt?.starterTemplateLt;
+                            if (!template) return;
+                            setWritingText((prev) =>
+                              prev.trim() ? `${prev.trimEnd()}\n${template}` : template
+                            );
+                            requestAnimationFrame(() => {
+                              textareaRef.current?.focus();
+                            });
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-50 border border-emerald-300/80 text-[#059669] text-[11px] font-semibold transition-colors duration-150 disabled:opacity-40 cursor-pointer shrink-0"
+                        >
+                          Insert Starter
+                        </button>
+                      </div>
+                      <p className="text-xs font-semibold text-slate-900 leading-relaxed">
+                        {exercise.writingPrompt.starterTemplateLt}
+                      </p>
+                      {exercise.writingPrompt.starterTemplateEn && (
+                        <p className="text-[11px] text-slate-600 leading-relaxed">
+                          {exercise.writingPrompt.starterTemplateEn}
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-semibold text-slate-600 inline-flex items-center gap-1">

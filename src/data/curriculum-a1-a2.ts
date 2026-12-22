@@ -22,8 +22,13 @@ export interface NsaReadingCard {
 
 export interface NsaWritingPrompt {
   title: string;
+  titleEn?: string;
   instructions: string;
+  instructionsEn?: string;
   bulletPoints: string[];
+  bulletPointsEn?: string[];
+  starterTemplateLt?: string;
+  starterTemplateEn?: string;
   minWords: number;
   maxWords: number;
 }
@@ -342,11 +347,15 @@ function buildUnitFromBlueprint(bp: UnitBlueprint): NsaModule {
       id: `${bp.id}-p1`,
       type: 'writing',
       promptLt: bp.writingPrompt.title,
-      promptEn: bp.writingPrompt.instructions,
+      promptEn:
+        bp.writingPrompt.titleEn ||
+        bp.writingPrompt.instructionsEn ||
+        bp.writingPrompt.instructions,
       writingPrompt: bp.writingPrompt,
       correctAnswer: '',
-      grammarTopic: `${bp.cefr} NŠA rašymo užduotis`,
-      explanation: 'Vertinama pagal oficialius NŠA užduoties atlikimo, struktūros, gramatikos ir diakritikų kriterijus.',
+      grammarTopic: `${bp.cefr} NŠA Writing • Rašymo užduotis`,
+      explanation:
+        'Graded against official NŠA criteria for task completion, structure, grammar, and Lithuanian diacritics. (Vertinama pagal oficialius NŠA kriterijus.)',
     },
   ];
 
@@ -596,14 +605,23 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
     ],
     writingPrompt: {
       title: 'Trumpos anketos ir prisistatymo žinutė (A1)',
-      instructions: 'Parašykite trumpą prisistatymą naujai lietuvių kalbos grupei (25–40 žodžių).',
+      titleEn: 'Short Self-Introduction Message (A1)',
+      instructions: 'Parašykite trumpą prisistatymą naujai lietuvių kalbos grupei (10–30 žodžių).',
+      instructionsEn: 'Write a short introduction to your new Lithuanian class group (10–30 words).',
       bulletPoints: [
         'Pasisveikinkite (Labas / Laba diena).',
         'Parašykite savo vardą ir iš kur esate.',
         'Nurodykite, kur gyvenate ir kuo dirbate arba ką studijuojate.',
       ],
-      minWords: 25,
-      maxWords: 40,
+      bulletPointsEn: [
+        'Say hello (Labas / Laba diena).',
+        'Write your name and where you are from.',
+        'Say where you live and what you do for work or study.',
+      ],
+      starterTemplateLt: 'Laba diena! Mano vardas yra [...]. Aš esu iš [...]. Dabar gyvenu Kaune ir studijuoju / dirbu [...].',
+      starterTemplateEn: 'Good afternoon! My name is [...]. I am from [...]. Now I live in Kaunas and I study / work as [...].',
+      minWords: 10,
+      maxWords: 30,
     },
   },
 
@@ -741,14 +759,23 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
     ],
     writingPrompt: {
       title: 'Mano darbo diena (A1)',
-      instructions: 'Parašykite trumpą žinutę draugui apie savo įprastą dieną (25–40 žodžių).',
+      titleEn: 'My Workday (A1)',
+      instructions: 'Parašykite trumpą žinutę draugui apie savo įprastą dieną (12–30 žodžių).',
+      instructionsEn: 'Write a short message to a friend about your typical day (12–30 words).',
       bulletPoints: [
         'Kelintą valandą pradedate darbą arba paskaitas.',
         'Ką veikiate po pietų arba vakare.',
         'Ką darote savaitgalį, kai nedirbate.',
       ],
-      minWords: 25,
-      maxWords: 40,
+      bulletPointsEn: [
+        'Say what time you start work or lectures.',
+        'Mention what you do in the afternoon or evening.',
+        'Say what you do on the weekend when you are not working.',
+      ],
+      starterTemplateLt: 'Labas! Aš pradedu darbą / paskaitas [...] valandą. Vakare aš [...]. Savaitgalį aš [...].',
+      starterTemplateEn: 'Hi! I start work / lectures at [...] o’clock. In the evening I [...]. On the weekend I [...].',
+      minWords: 12,
+      maxWords: 30,
     },
   },
 
@@ -885,14 +912,23 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
     ],
     writingPrompt: {
       title: 'Mano šeima ir namai (A1)',
-      instructions: 'Trumpai aprašykite savo šeimą ir būstą (25–40 žodžių).',
+      titleEn: 'My Family and Home (A1)',
+      instructions: 'Trumpai aprašykite savo šeimą ir būstą (12–30 žodžių).',
+      instructionsEn: 'Briefly describe your family and where you live (12–30 words).',
       bulletPoints: [
         'Parašykite, kokiame mieste gyvenate (naudokite Vietininką).',
         'Paminėkite, ar gyvenate bute, ar name, ir kiek yra kambarių.',
         'Parašykite vieną sakinį apie savo šeimą.',
       ],
-      minWords: 25,
-      maxWords: 40,
+      bulletPointsEn: [
+        'Write which city you live in (use the Locative case / Vietininkas).',
+        'Mention whether you live in an apartment or house, and how many rooms it has.',
+        'Write one sentence about your family.',
+      ],
+      starterTemplateLt: 'Aš gyvenu [Vilniuje / Kaune]. Gyvenu bute / name, čia yra [...] kambariai. Mano šeima yra [...].',
+      starterTemplateEn: 'I live in [Vilnius / Kaunas]. I live in an apartment / house, there are [...] rooms. My family is [...].',
+      minWords: 12,
+      maxWords: 30,
     },
   },
 
@@ -1030,14 +1066,23 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
     ],
     writingPrompt: {
       title: 'Kavinės užsakymas ir pirkinių sąrašas (A1)',
-      instructions: 'Parašykite trumpą žinutę draugui, ką norėtumėte nusipirkti vakarienei (25–40 žodžių).',
+      titleEn: 'Café Order & Shopping List (A1)',
+      instructions: 'Parašykite trumpą žinutę draugui, ką norėtumėte nusipirkti vakarienei (12–30 žodžių).',
+      instructionsEn: 'Write a short message to a friend about what you want to buy for dinner (12–30 words).',
       bulletPoints: [
         'Parašykite 3 produktus, kuriuos perkate parduotuvėje (naudokite Galininką arba Kilmininką).',
         'Paminėkite, ko nemėgstate arba nevartojate (pvz., be cukraus).',
         'Paklauskite, ar draugas nori kavos arba arbatos.',
       ],
-      minWords: 25,
-      maxWords: 40,
+      bulletPointsEn: [
+        'List 3 items you buy at the store (use Accusative or partitive Genitive).',
+        'Mention something you do not like or do not consume (e.g., without sugar).',
+        'Ask whether your friend wants coffee or tea.',
+      ],
+      starterTemplateLt: 'Labas! Parduotuvėje perku duonos, sūrio ir [...]. Aš nemėgstu [...]. Ar nori kavos ar arbatos?',
+      starterTemplateEn: 'Hi! At the store I am buying bread, cheese, and [...]. I don’t like [...]. Do you want coffee or tea?',
+      minWords: 12,
+      maxWords: 30,
     },
   },
 
@@ -1175,14 +1220,23 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
     ],
     writingPrompt: {
       title: 'Kaip atvykti pas mane (A1)',
-      instructions: 'Parašykite draugui trumpą žinutę, kaip atvykti iki jūsų namų ar kavinės (25–40 žodžių).',
+      titleEn: 'How to Get to My Place (A1)',
+      instructions: 'Parašykite draugui trumpą žinutę, kaip atvykti iki jūsų namų ar kavinės (12–30 žodžių).',
+      instructionsEn: 'Write a short message to a friend explaining how to reach your home or a café (12–30 words).',
       bulletPoints: [
         'Parašykite, kokiu transportu geriausia važiuoti (Įnagininkas).',
         'Nurodykite stotelės arba gatvės pavadinimą.',
         'Duokite trumpą krypties nuorodą (tiesiai, į kairę / į dešinę).',
       ],
-      minWords: 25,
-      maxWords: 40,
+      bulletPointsEn: [
+        'Say which transport is best to take (Instrumental case / Įnagininkas).',
+        'Give the name of the bus stop or street.',
+        'Give a short direction (straight, left / right).',
+      ],
+      starterTemplateLt: 'Labas! Geriausia važiuoti autobusu / troleibusu. Išlipk stotelėje [...]. Tada eik tiesiai ir suk į kairę / į dešinę.',
+      starterTemplateEn: 'Hi! It is best to go by bus / trolleybus. Get off at [...] stop. Then walk straight and turn left / right.',
+      minWords: 12,
+      maxWords: 30,
     },
   },
 
@@ -1327,14 +1381,23 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
     ],
     writingPrompt: {
       title: 'A1 Patikros laiškas draugui apie savaitgalį',
-      instructions: 'Parašykite draugui trumpą žinutę apie darbą ir savaitgalio planus (30–45 žodžiai).',
+      titleEn: 'A1 Checkpoint Message About the Weekend',
+      instructions: 'Parašykite draugui trumpą žinutę apie darbą ir savaitgalio planus (15–40 žodžių).',
+      instructionsEn: 'Write a short message to a friend about work and your weekend plans (15–40 words).',
       bulletPoints: [
         'Pasisveikinkite ir paklauskite, kaip jam/jai sekasi.',
         'Parašykite, ką mėgstate veikti laisvalaikiu (naudokite „Man patinka...“).',
         'Pakvieskite susitikti šeštadienį arba sekmadienį.',
       ],
-      minWords: 30,
-      maxWords: 45,
+      bulletPointsEn: [
+        'Say hello and ask how they are doing.',
+        'Write what you like doing in your free time (use „Man patinka...“).',
+        'Invite them to meet on Saturday or Sunday.',
+      ],
+      starterTemplateLt: 'Labas! Kaip tau sekasi? Laisvalaikiu man patinka [...]. Ar norėtum susitikti šeštadienį arba sekmadienį?',
+      starterTemplateEn: 'Hi! How are you doing? In my free time I like [...]. Would you like to meet on Saturday or Sunday?',
+      minWords: 15,
+      maxWords: 40,
     },
   },
 
