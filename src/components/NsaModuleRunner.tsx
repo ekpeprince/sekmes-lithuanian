@@ -777,12 +777,32 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                 )}
               </div>
 
-              {/* Prompt */}
+              {/* Prompt (A1-first English headline + LT immersion subtitle; A2 keeps LT primary) */}
               <div>
-                <h3 className="text-base sm:text-lg font-bold text-slate-900 leading-snug">
-                  {exercise.promptLt}
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-500 mt-1">{exercise.promptEn}</p>
+                {module.cefr === 'A1' && exercise.promptEn ? (
+                  <>
+                    <h3 className="text-base sm:text-lg font-bold text-slate-900 leading-snug">
+                      {exercise.promptEn}
+                    </h3>
+                    <p className="text-xs sm:text-sm font-medium text-emerald-700 mt-1">
+                      <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/80 mr-1.5 align-middle">
+                        LT
+                      </span>
+                      <span className="align-middle">{exercise.promptLt}</span>
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <h3 className="text-base sm:text-lg font-bold text-slate-900 leading-snug">
+                      {exercise.promptLt}
+                    </h3>
+                    {exercise.promptEn && (
+                      <p className="text-xs sm:text-sm font-medium text-slate-600 mt-1">
+                        {exercise.promptEn}
+                      </p>
+                    )}
+                  </>
+                )}
               </div>
 
               {/* Task-Mode Pill for Reading vs. Listening clarity */}
