@@ -54,16 +54,26 @@ function ensureAdminApp(): App | null {
 
 export function getAdminFirestore(): Firestore | null {
   if (adminDb) return adminDb;
-  const app = ensureAdminApp();
-  if (!app) return null;
-  adminDb = getFirestore(app);
-  return adminDb;
+  try {
+    const app = ensureAdminApp();
+    if (!app) return null;
+    adminDb = getFirestore(app);
+    return adminDb;
+  } catch (err) {
+    console.warn('[FIREBASE_ADMIN_FIRESTORE_NOTICE]:', (err as Error)?.message || err);
+    return null;
+  }
 }
 
 export function getAdminAuth(): Auth | null {
   if (adminAuth) return adminAuth;
-  const app = ensureAdminApp();
-  if (!app) return null;
-  adminAuth = getAuth(app);
-  return adminAuth;
+  try {
+    const app = ensureAdminApp();
+    if (!app) return null;
+    adminAuth = getAuth(app);
+    return adminAuth;
+  } catch (err) {
+    console.warn('[FIREBASE_ADMIN_AUTH_NOTICE]:', (err as Error)?.message || err);
+    return null;
+  }
 }

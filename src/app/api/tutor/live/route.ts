@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { LiveServerMessage } from '@google/genai';
-import { FieldValue } from 'firebase-admin/firestore';
 import {
   AISTE_LANGUAGE_CODE,
   AISTE_VOICE_MIME_TYPE,
@@ -15,8 +14,6 @@ import {
   SUBMIT_NSA_EXAM_SCORE_TOOL,
   type NsaExamLevel,
 } from '@/lib/aiste-exam-simulator';
-import { verifyRequestUser } from '@/lib/verifyAuth';
-import { getAdminFirestore } from '@/lib/firebaseAdmin';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -78,60 +75,76 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const ip = req.headers.get('x-forwarded-for')?.split(',')[0].trim() || '127.0.0.1';
-  if (isRateLimited(ip)) {
-    return NextResponse.json(
-      { error: 'Too many live voice requests. Please wait a minute.' },
-      { status: 429 }
-    );
-  }
+  try {
+    const ip = req.headers.get('x-forwarded-for')?.split(',')[0].trim() || '127.0.0.1';
+    if (isRateLimited(ip)) {
+      return NextResponse.json(
+        { error: 'Too many live voice requests. Please wait a minute.' },
+        { status: 429 }
+      );
+    }
 
-  // Require a valid Firebase ID token when Firebase Admin Auth is configured
-  const authResult = await verifyRequestUser(req);
-  if (authResult.configured && !authResult.uid) {
-    return NextResponse.json(
-      { error: 'Please sign in to start a live voice session with Aistė.' },
-      { status: 401 }
-    );
-  }
+    // Require a valid Firebase ID token when Firebase Admin Auth is configured
+    let verifiedUid: string | null = null;
+    try {
+      const { verifyRequestUser } = await import('@/lib/verifyAuth');
+      const authResult = await verifyRequestUser(req);
+      if (authResult.configured && !authResult.uid) {
+        return NextResponse.json(
+          { error: 'Please sign in to start a live voice session with Aistė.' },
+          { status: 401 }
+        );
+      }
+      verifiedUid = authResult.uid;
+    } catch (authErr) {
+      console.warn(
+        '[LIVE_AUTH_IMPORT_NOTICE]:',
+        authErr instanceof Error ? authErr.message : String(authErr)
+      );
+    }
 
-  // Enforce daily per-user cap (15 live sessions per UTC day) when Firestore Admin is available
-  if (authResult.uid) {
-    const adminDb = getAdminFirestore();
-    if (adminDb) {
+    // Enforce daily per-user cap (15 live sessions per UTC day) when Firestore Admin is available
+    if (verifiedUid) {
       try {
-        const utcDate = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
-        const counterRef = adminDb
-          .collection('usage_limits')
-          .doc(`${authResult.uid}_live_${utcDate}`);
+        const [{ getAdminFirestore }, { FieldValue }] = await Promise.all([
+          import('@/lib/firebaseAdmin'),
+          import('firebase-admin/firestore'),
+        ]);
+        const adminDb = getAdminFirestore();
+        if (adminDb) {
+          const utcDate = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+          const counterRef = adminDb
+            .collection('usage_limits')
+            .doc(`${verifiedUid}_live_${utcDate}`);
 
-        const allowed = await adminDb.runTransaction(async (tx) => {
-          const snap = await tx.get(counterRef);
-          const currentCount = snap.exists ? Number(snap.data()?.count || 0) : 0;
-          if (currentCount >= DAILY_LIVE_SESSION_LIMIT) {
-            return false;
+          const allowed = await adminDb.runTransaction(async (tx) => {
+            const snap = await tx.get(counterRef);
+            const currentCount = snap.exists ? Number(snap.data()?.count || 0) : 0;
+            if (currentCount >= DAILY_LIVE_SESSION_LIMIT) {
+              return false;
+            }
+            tx.set(
+              counterRef,
+              {
+                uid: verifiedUid,
+                date: utcDate,
+                count: currentCount + 1,
+                updatedAt: FieldValue.serverTimestamp(),
+              },
+              { merge: true }
+            );
+            return true;
+          });
+
+          if (!allowed) {
+            return NextResponse.json(
+              {
+                error:
+                  'You have reached your daily limit of 15 live voice sessions. Please try again tomorrow.',
+              },
+              { status: 429 }
+            );
           }
-          tx.set(
-            counterRef,
-            {
-              uid: authResult.uid,
-              date: utcDate,
-              count: currentCount + 1,
-              updatedAt: FieldValue.serverTimestamp(),
-            },
-            { merge: true }
-          );
-          return true;
-        });
-
-        if (!allowed) {
-          return NextResponse.json(
-            {
-              error:
-                'You have reached your daily limit of 15 live voice sessions. Please try again tomorrow.',
-            },
-            { status: 429 }
-          );
         }
       } catch (capErr) {
         // Fail open on transient Firestore errors so learners are not blocked
@@ -141,9 +154,7 @@ export async function POST(req: NextRequest) {
         );
       }
     }
-  }
 
-  try {
     const body: LiveTutorRequest = await req.json().catch(() => ({}));
     const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
     if (!apiKey) {
