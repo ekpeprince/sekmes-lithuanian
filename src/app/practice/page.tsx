@@ -18,6 +18,7 @@ import {
   Coins,
   FileText,
   Headphones,
+  GraduationCap,
 } from 'lucide-react';
 import { UNITS } from '@/data/curriculum';
 import { useGame } from '@/context/GameContext';
@@ -31,13 +32,11 @@ import { useActiveTimer } from '@/hooks/useActiveTimer';
 
 type PracticeTab =
   | 'hub'
+  | 'exam_prep'
+  | 'vocab_drills'
   | 'speaking_lab'
-  | 'speed_drill'
-  | 'flashcards'
   | 'mistakes_bank'
-  | 'lessons'
-  | 'nsa_writing'
-  | 'nsa_listening';
+  | 'lessons';
 
 function shuffleArray<T>(items: readonly T[]): T[] {
   const copy = [...items];
@@ -77,6 +76,8 @@ export default function PracticePage() {
   } = useGame();
 
   const [activeTab, setActiveTab] = useState<PracticeTab>('hub');
+  const [examSubTab, setExamSubTab] = useState<'writing' | 'listening'>('writing');
+  const [vocabSubTab, setVocabSubTab] = useState<'flashcards' | 'speed_drill'>('flashcards');
 
   // Track active immersion time while practicing drills, speaking lab or flashcards
   useActiveTimer(activeTab !== 'hub');
@@ -242,9 +243,13 @@ export default function PracticePage() {
 
   const [activeDrillQuestions, setActiveDrillQuestions] = useState(speedQuestions);
 
-  // Speed drill timer effect (stable interval)
+  // Speed drill timer effect (stable interval, pauses/stops if user leaves the drill)
   useEffect(() => {
     if (!drillActive) return;
+    if (activeTab !== 'vocab_drills' || vocabSubTab !== 'speed_drill') {
+      setDrillActive(false);
+      return;
+    }
 
     const timer = setInterval(() => {
       setDrillTimeLeft((prev) => {
@@ -263,7 +268,7 @@ export default function PracticePage() {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [drillActive]);
+  }, [drillActive, activeTab, vocabSubTab]);
 
   // Persist score once when drill finishes
   useEffect(() => {
@@ -398,7 +403,7 @@ export default function PracticePage() {
               Mastery &amp; Practice Drills
             </h1>
             <p className="text-sm text-slate-500 leading-relaxed md:mt-1">
-              Sharpen your speed, review flashcards, and clear missed mistakes with zero heart penalty.
+              Exam prep, vocabulary drills, pronunciation, and mistake review with zero heart penalty.
             </p>
           </div>
 
@@ -414,76 +419,77 @@ export default function PracticePage() {
         {/* ==================================================================== */}
         {activeTab === 'hub' && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {/* NŠA Writing Mock Card */}
+            {/* Card 1: NŠA Exam Prep (Writing & Listening) */}
             <button
               type="button"
               onClick={() => {
                 sounds.playClick();
-                setActiveTab('nsa_writing');
+                setActiveTab('exam_prep');
               }}
-              className="btn-tactile bg-white border-2 border-slate-200/90 hover:border-emerald-400 rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col justify-between text-left transition-all group cursor-pointer"
+              className="btn-tactile bg-white border-2 border-slate-200/90 hover:border-emerald-400 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col justify-between text-left transition-all group cursor-pointer"
             >
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <span className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100 group-hover:scale-105 transition-transform">
-                    <FileText className="w-6 h-6" />
+                    <GraduationCap className="w-6 h-6" />
                   </span>
                   <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 py-0.5 rounded-full">
-                    50–80 Words
+                    Writing &amp; Listening
                   </span>
                 </div>
                 <h3 className="text-lg font-black text-slate-900 group-hover:text-emerald-600 transition-colors">
-                  NŠA Writing Mock
+                  NŠA Exam Prep
                 </h3>
                 <p className="text-xs text-slate-500 font-medium mt-1 leading-relaxed">
-                  Practice official A1–A2 emails and messages with live diacritic bar and RAG rubric grading.
+                  Official A1–A2 exam writing mocks with rubric grading and strict 2-play listening drills.
                 </p>
               </div>
               <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-emerald-600">
-                <span>Start Writing</span>
+                <span>Open Exam Prep</span>
                 <span className="group-hover:translate-x-1 transition-transform">→</span>
               </div>
             </button>
 
-            {/* NŠA Listening Drill (2-Play Exam Rule) */}
+            {/* Card 2: Vocabulary Drills (Flashcards & 60s Speed Drill) */}
             <button
               type="button"
               onClick={() => {
                 sounds.playClick();
-                setActiveTab('nsa_listening');
+                setActiveTab('vocab_drills');
               }}
-              className="btn-tactile bg-white border-2 border-slate-200/90 hover:border-amber-400 rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col justify-between text-left transition-all group cursor-pointer"
+              className="btn-tactile bg-white border-2 border-slate-200/90 hover:border-indigo-300 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col justify-between text-left transition-all group cursor-pointer"
             >
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <span className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center border border-amber-100 group-hover:scale-105 transition-transform">
-                    <Headphones className="w-6 h-6" />
+                  <span className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center border border-indigo-100 group-hover:scale-105 transition-transform">
+                    <Layers className="w-6 h-6" />
                   </span>
-                  <span className="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200/80 px-2.5 py-0.5 rounded-full">
-                    Max 2 Plays
+                  <span className="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-2.5 py-0.5 rounded-full tabular-nums">
+                    {knownCards.length}/{VOCABULARY_DECK.length} Mastered
                   </span>
                 </div>
-                <h3 className="text-lg font-black text-slate-900 group-hover:text-amber-600 transition-colors">
-                  NŠA Listening Drill
+                <h3 className="text-lg font-black text-slate-900 group-hover:text-indigo-600 transition-colors">
+                  Vocabulary Drills
                 </h3>
                 <p className="text-xs text-slate-500 font-medium mt-1 leading-relaxed">
-                  Official NŠA exam audio comprehension strictly enforcing the 2-play limit per attempt.
+                  Master essential A1 flashcards with native audio or race the 60-second speed blitz.
+                  {progress.speedDrillHighScore ? ` High score: ${progress.speedDrillHighScore} pts.` : ''}
                 </p>
               </div>
-              <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-amber-600">
-                <span>Start Listening</span>
+              <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-indigo-600">
+                <span>Practice Vocab</span>
                 <span className="group-hover:translate-x-1 transition-transform">→</span>
               </div>
             </button>
 
-            {/* Card 1: Pronunciation Lab (Microphone Icon) */}
+            {/* Card 3: Pronunciation Lab (Microphone Icon) */}
             <button
               type="button"
               onClick={() => {
                 sounds.playClick();
                 setActiveTab('speaking_lab');
               }}
-              className="btn-tactile bg-white border-2 border-slate-200/90 hover:border-rose-300 rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col justify-between text-left transition-all group cursor-pointer"
+              className="btn-tactile bg-white border-2 border-slate-200/90 hover:border-rose-300 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col justify-between text-left transition-all group cursor-pointer"
             >
               <div>
                 <div className="flex items-center justify-between mb-3">
@@ -498,7 +504,7 @@ export default function PracticePage() {
                   Pronunciation Lab
                 </h3>
                 <p className="text-xs text-slate-500 font-medium mt-1 leading-relaxed">
-                  Real-time speech recognition & syllable stress trainer with instant pronunciation feedback.
+                  Real-time speech recognition &amp; syllable stress trainer with instant pronunciation feedback.
                 </p>
               </div>
               <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-rose-600">
@@ -507,73 +513,11 @@ export default function PracticePage() {
               </div>
             </button>
 
-            {/* Card 2: 60s Speed Drill (Lightning Icon) */}
-            <button
-              type="button"
-              onClick={() => {
-                sounds.playClick();
-                setActiveTab('speed_drill');
-              }}
-              className="btn-tactile bg-white border-2 border-slate-200/90 hover:border-amber-300 rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col justify-between text-left transition-all group cursor-pointer"
-            >
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <span className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center border border-amber-100 group-hover:scale-105 transition-transform">
-                    <Zap className="w-6 h-6 fill-amber-400" />
-                  </span>
-                  <span className="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200/80 px-2.5 py-0.5 rounded-full">
-                    {progress.speedDrillHighScore ? `${progress.speedDrillHighScore} pts High` : '60 Seconds'}
-                  </span>
-                </div>
-                <h3 className="text-lg font-black text-slate-900 group-hover:text-amber-600 transition-colors">
-                  60s Speed Drill
-                </h3>
-                <p className="text-xs text-slate-500 font-medium mt-1 leading-relaxed">
-                  Rapid-fire vocabulary blitz against the clock to build instant Lithuanian recall.
-                </p>
-              </div>
-              <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-amber-600">
-                <span>Start Challenge</span>
-                <span className="group-hover:translate-x-1 transition-transform">→</span>
-              </div>
-            </button>
-
-            {/* Card 3: Flashcards (Cards Icon) */}
-            <button
-              type="button"
-              onClick={() => {
-                sounds.playClick();
-                setActiveTab('flashcards');
-              }}
-              className="btn-tactile bg-white border-2 border-slate-200/90 hover:border-indigo-300 rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col justify-between text-left transition-all group cursor-pointer"
-            >
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <span className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center border border-indigo-100 group-hover:scale-105 transition-transform">
-                    <Layers className="w-6 h-6" />
-                  </span>
-                  <span className="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-2.5 py-0.5 rounded-full">
-                    {knownCards.length}/{VOCABULARY_DECK.length} Mastered
-                  </span>
-                </div>
-                <h3 className="text-lg font-black text-slate-900 group-hover:text-indigo-600 transition-colors">
-                  Flashcards
-                </h3>
-                <p className="text-xs text-slate-500 font-medium mt-1 leading-relaxed">
-                  Essential A1 vocabulary deck with native audio pronunciations and usage notes.
-                </p>
-              </div>
-              <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-indigo-600">
-                <span>Review Cards</span>
-                <span className="group-hover:translate-x-1 transition-transform">→</span>
-              </div>
-            </button>
-
             {/* Card 4: Grammar Bank (Book Icon) */}
             <Link
               href="/grammar"
               onClick={() => sounds.playClick()}
-              className="btn-tactile bg-white border-2 border-slate-200/90 hover:border-emerald-300 rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col justify-between text-left transition-all group cursor-pointer"
+              className="btn-tactile bg-white border-2 border-slate-200/90 hover:border-emerald-300 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col justify-between text-left transition-all group cursor-pointer"
             >
               <div>
                 <div className="flex items-center justify-between mb-3">
@@ -604,7 +548,7 @@ export default function PracticePage() {
                 sounds.playClick();
                 setActiveTab('mistakes_bank');
               }}
-              className="btn-tactile bg-white border-2 border-slate-200/90 hover:border-rose-300 rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col justify-between text-left transition-all group cursor-pointer"
+              className="btn-tactile bg-white border-2 border-slate-200/90 hover:border-rose-300 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col justify-between text-left transition-all group cursor-pointer"
             >
               <div>
                 <div className="flex items-center justify-between mb-3">
@@ -612,7 +556,7 @@ export default function PracticePage() {
                     <Target className="w-6 h-6" />
                   </span>
                   <span
-                    className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+                    className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full tabular-nums ${
                       mistakes.length > 0
                         ? 'bg-rose-500 text-white'
                         : 'bg-slate-100 text-slate-600'
@@ -641,14 +585,14 @@ export default function PracticePage() {
                 sounds.playClick();
                 setActiveTab('lessons');
               }}
-              className="btn-tactile bg-white border-2 border-slate-200/90 hover:border-sky-300 rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col justify-between text-left transition-all group cursor-pointer"
+              className="btn-tactile bg-white border-2 border-slate-200/90 hover:border-sky-300 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col justify-between text-left transition-all group cursor-pointer"
             >
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <span className="w-12 h-12 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center border border-sky-100 group-hover:scale-105 transition-transform">
                     <CheckCircle2 className="w-6 h-6" />
                   </span>
-                  <span className="text-[11px] font-bold text-sky-700 bg-sky-50 border border-sky-200/80 px-2.5 py-0.5 rounded-full">
+                  <span className="text-[11px] font-bold text-sky-700 bg-sky-50 border border-sky-200/80 px-2.5 py-0.5 rounded-full tabular-nums">
                     {progress.completedLessons.length} Done
                   </span>
                 </div>
@@ -667,23 +611,111 @@ export default function PracticePage() {
           </div>
         )}
 
-        {/* NŠA WRITING MOCK */}
-        {activeTab === 'nsa_writing' && (
-          <NsaWritingMock
-            onXpEarned={(xp) => recordVoiceDrill(xp, 'nsa_writing_mock')}
-          />
-        )}
-
-        {/* NŠA LISTENING DRILL (STRICT 2-PLAY LIMIT) */}
-        {activeTab === 'nsa_listening' && (
-          <NsaListeningDrill
-            onXpEarned={(xp) => recordVoiceDrill(xp, 'nsa_listening_drill')}
-          />
-        )}
-
-        {/* TAB 1: 60-SECOND SPEED DRILL */}
-        {activeTab === 'speed_drill' && (
+        {/* UNIFIED NŠA EXAM PREP (WRITING MOCK + LISTENING DRILL) */}
+        {activeTab === 'exam_prep' && (
           <div className="w-full">
+            <div
+              role="tablist"
+              aria-label="NŠA Exam Prep sections"
+              className="inline-flex w-full sm:w-auto p-1 rounded-xl bg-slate-100 border border-slate-200/80 mb-5 gap-1"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={examSubTab === 'writing'}
+                onClick={() => {
+                  sounds.playClick();
+                  setExamSubTab('writing');
+                }}
+                className={`min-h-[40px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm transition-all cursor-pointer ${
+                  examSubTab === 'writing'
+                    ? 'bg-white text-slate-900 shadow-xs font-bold'
+                    : 'text-slate-600 hover:text-slate-900 font-semibold'
+                }`}
+              >
+                <FileText className="w-4 h-4 shrink-0" />
+                <span>Writing Mock</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={examSubTab === 'listening'}
+                onClick={() => {
+                  sounds.playClick();
+                  setExamSubTab('listening');
+                }}
+                className={`min-h-[40px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm transition-all cursor-pointer ${
+                  examSubTab === 'listening'
+                    ? 'bg-white text-slate-900 shadow-xs font-bold'
+                    : 'text-slate-600 hover:text-slate-900 font-semibold'
+                }`}
+              >
+                <Headphones className="w-4 h-4 shrink-0" />
+                <span>Listening Drill</span>
+              </button>
+            </div>
+
+            {examSubTab === 'writing' && (
+              <NsaWritingMock
+                onXpEarned={(xp) => recordVoiceDrill(xp, 'nsa_writing_mock')}
+              />
+            )}
+
+            {examSubTab === 'listening' && (
+              <NsaListeningDrill
+                onXpEarned={(xp) => recordVoiceDrill(xp, 'nsa_listening_drill')}
+              />
+            )}
+          </div>
+        )}
+
+        {/* UNIFIED VOCABULARY DRILLS (FLASHCARDS + 60s SPEED DRILL) */}
+        {activeTab === 'vocab_drills' && (
+          <div className="w-full">
+            <div
+              role="tablist"
+              aria-label="Vocabulary Drills sections"
+              className="inline-flex w-full sm:w-auto p-1 rounded-xl bg-slate-100 border border-slate-200/80 mb-5 gap-1"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={vocabSubTab === 'flashcards'}
+                onClick={() => {
+                  sounds.playClick();
+                  setVocabSubTab('flashcards');
+                }}
+                className={`min-h-[40px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm transition-all cursor-pointer ${
+                  vocabSubTab === 'flashcards'
+                    ? 'bg-white text-slate-900 shadow-xs font-bold'
+                    : 'text-slate-600 hover:text-slate-900 font-semibold'
+                }`}
+              >
+                <Layers className="w-4 h-4 shrink-0" />
+                <span>Flashcards</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={vocabSubTab === 'speed_drill'}
+                onClick={() => {
+                  sounds.playClick();
+                  setVocabSubTab('speed_drill');
+                }}
+                className={`min-h-[40px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm transition-all cursor-pointer ${
+                  vocabSubTab === 'speed_drill'
+                    ? 'bg-white text-slate-900 shadow-xs font-bold'
+                    : 'text-slate-600 hover:text-slate-900 font-semibold'
+                }`}
+              >
+                <Zap className="w-4 h-4 shrink-0" />
+                <span>60s Speed Drill</span>
+              </button>
+            </div>
+
+            {/* SUB-TAB 1: 60-SECOND SPEED DRILL */}
+            {vocabSubTab === 'speed_drill' && (
+              <div className="w-full">
             {!drillActive && !drillFinished && (
               <div className="rounded-3xl bg-gradient-to-br from-sky-500 to-indigo-600 p-8 sm:p-10 text-white shadow-xl text-center flex flex-col items-center">
                 <div className="w-20 h-20 rounded-3xl bg-white/20 backdrop-blur-md flex items-center justify-center mb-6 shadow-inner">
@@ -814,8 +846,8 @@ export default function PracticePage() {
           </div>
         )}
 
-        {/* TAB 2: FLASHCARDS DECK */}
-        {activeTab === 'flashcards' && (
+            {/* SUB-TAB 2: FLASHCARDS DECK */}
+            {vocabSubTab === 'flashcards' && (
           <div className="w-full max-w-xl mx-auto flex flex-col items-center">
             {/* Card Progress */}
             <div className="w-full flex items-center justify-between text-xs font-black text-slate-500 mb-4 px-2">
@@ -880,6 +912,8 @@ export default function PracticePage() {
                 Next
               </button>
             </div>
+            </div>
+            )}
           </div>
         )}
 
