@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   FileText,
   Headphones,
@@ -541,13 +541,161 @@ const NSA_LISTENING_QUESTIONS: ListeningQuestion[] = [
     correctAnswer: 'Nes labai lijo',
     grammarTopic: 'Būtasis kartinis laikas ir jungtukas „todėl“',
   },
+  {
+    id: 'l-05',
+    cefr: 'A1',
+    audioTextLt:
+      'Laba diena! Duona kainuoja du eurus, o šviežias pienas — vieną eurą penkiasdešimt centų. Iš viso trys eurai penkiasdešimt centų.',
+    transcriptEn:
+      'Good afternoon! Bread costs two euros, and fresh milk is one euro fifty cents. In total, three euros fifty cents.',
+    explanationEn:
+      'Listen for „Iš viso trys eurai penkiasdešimt centų“ ("In total, three euros fifty cents" — 3,50 €). Bread is 2 € and milk is 1,50 €.',
+    questionLt: 'Kiek iš viso reikia mokėti parduotuvėje?',
+    questionEn: 'How much is the total to pay at the store?',
+    options: ['3,50 €', '2,50 €', '1,50 €', '4,50 €'],
+    correctAnswer: '3,50 €',
+    grammarTopic: 'Kainos ir skaičiai (Galininkas ir Vardininkas)',
+  },
+  {
+    id: 'l-06',
+    cefr: 'A1',
+    audioTextLt:
+      'Atsiprašau, į senamiestį geriausia važiuoti penktuoju autobusu. Išlipkite trečioje stotelėje prie rotušės.',
+    transcriptEn:
+      'Excuse me, to the Old Town it is best to take bus number 5. Get off at the third stop by the Town Hall.',
+    explanationEn:
+      'The speaker says „penktuoju autobusu“ ("by the fifth bus / bus 5"). „Trečioje stotelėje“ ("at the third stop") is where to get off.',
+    questionLt: 'Kuriuo autobusu reikia važiuoti į senamiestį?',
+    questionEn: 'Which bus should you take to the Old Town?',
+    options: ['5 autobusu', '3 autobusu', '2 autobusu', '15 autobusu'],
+    correctAnswer: '5 autobusu',
+    grammarTopic: 'Transportas ir kelintiniai skaitvardžiai (Įnagininkas)',
+  },
+  {
+    id: 'l-07',
+    cefr: 'A1',
+    audioTextLt:
+      'Sveiki! Mūsų vaistinė darbo dienomis dirba nuo aštuntos ryto iki devintos vakaro, o sekmadienį nedirbame.',
+    transcriptEn:
+      'Hello! On weekdays our pharmacy is open from eight in the morning until nine in the evening, and on Sunday we do not work (are closed).',
+    explanationEn:
+      'Listen for „o sekmadienį nedirbame“ ("and on Sunday we are closed").',
+    questionLt: 'Kada vaistinė nedirba?',
+    questionEn: 'When is the pharmacy closed?',
+    options: ['Sekmadienį', 'Šeštadienį', 'Darbo dienomis', 'Penktadienį vakare'],
+    correctAnswer: 'Sekmadienį',
+    grammarTopic: 'Darbo laikas ir savaitės dienos',
+  },
+  {
+    id: 'l-08',
+    cefr: 'A1',
+    audioTextLt:
+      'Labas! Aš esu Lukas. Mano šeima gyvena Klaipėdoje, bet šiemet aš studijuoju mediciną Kaune.',
+    transcriptEn:
+      'Hi! I am Lukas. My family lives in Klaipėda, but this year I am studying medicine in Kaunas.',
+    explanationEn:
+      'Lukas contrasts his family’s city („Klaipėdoje“) with his own study city: „šiemet aš studijuoju mediciną Kaune“ ("this year I am studying medicine in Kaunas").',
+    questionLt: 'Kur šiemet studijuoja Lukas?',
+    questionEn: 'Where is Lukas studying this year?',
+    options: ['Kaune', 'Klaipėdoje', 'Vilniuje', 'Šiauliuose'],
+    correctAnswer: 'Kaune',
+    grammarTopic: 'Vietininkas (miestų pavadinimai)',
+  },
+  {
+    id: 'l-09',
+    cefr: 'A2',
+    audioTextLt:
+      'Laba diena, čia buto savininkas Antanas. Rytoj nuo dešimtos iki dvyliktos valandos name nebus karšto vandens, nes meistrai tvarkys vamzdžius.',
+    transcriptEn:
+      'Good afternoon, this is the apartment owner Antanas. Tomorrow from ten until twelve o’clock there will be no hot water in the building because technicians will be repairing the pipes.',
+    explanationEn:
+      'The landlord warns „nebus karšto vandens“ ("there will be no hot water"). Future negation „nebus“ requires the Genitive case („karšto vandens“).',
+    questionLt: 'Ko rytoj laikinai nebus name?',
+    questionEn: 'What will temporarily be unavailable in the building tomorrow?',
+    options: ['Karšto vandens', 'Elektros', 'Interneto', 'Šildymo'],
+    correctAnswer: 'Karšto vandens',
+    grammarTopic: 'Neiginys „nebus“ + Kilmininkas',
+  },
+  {
+    id: 'l-10',
+    cefr: 'A2',
+    audioTextLt:
+      'Sveiki, kolegos! Mūsų savaitės susirinkimas perkeliamas iš antradienio į ketvirtadienį tryliktą valandą, nes direktorius išvyko į komandiruotę.',
+    transcriptEn:
+      'Hello, colleagues! Our weekly meeting is being moved from Tuesday to Thursday at one o’clock (13:00) because the director left on a business trip.',
+    explanationEn:
+      '„Perkeliamas iš antradienio į ketvirtadienį tryliktą valandą“ means moved from Tuesday to Thursday at 13:00.',
+    questionLt: 'Kada dabar vyks savaitės susirinkimas?',
+    questionEn: 'When will the weekly meeting take place now?',
+    options: [
+      'Ketvirtadienį 13:00',
+      'Antradienį 13:00',
+      'Ketvirtadienį 10:00',
+      'Penktadienį 13:00',
+    ],
+    correctAnswer: 'Ketvirtadienį 13:00',
+    grammarTopic: 'Darbo pranešimai (iš ... į ...)',
+  },
+  {
+    id: 'l-11',
+    cefr: 'A2',
+    audioTextLt:
+      'Jūsų siunta jau atvyko į paštomatą prie „Akropolio“. Prašome ją atsiimti per tris dienas, kitaip siunta bus grąžinta siuntėjui.',
+    transcriptEn:
+      'Your parcel has already arrived at the parcel locker near Akropolis. Please pick it up within three days, otherwise the parcel will be returned to the sender.',
+    explanationEn:
+      'Listen for „atsiimti per tris dienas“ ("pick up within three days"). „Per“ + Accusative expresses a deadline.',
+    questionLt: 'Per kiek laiko reikia atsiimti siuntą?',
+    questionEn: 'Within how much time must the parcel be picked up?',
+    options: ['Per 3 dienas', 'Per 1 dieną', 'Per 5 dienas', 'Per 7 dienas'],
+    correctAnswer: 'Per 3 dienas',
+    grammarTopic: 'Prielinksnis „per“ + Galininkas',
+  },
+  {
+    id: 'l-12',
+    cefr: 'A2',
+    audioTextLt:
+      'Rytoj Lietuvoje bus saulėta, bet pūs stiprus vėjas. Temperatūra dieną pakils iki dvylikos laipsnių šilumos, todėl verta pasiimti šiltesnę striukę.',
+    transcriptEn:
+      'Tomorrow in Lithuania it will be sunny, but a strong wind will blow. The daytime temperature will rise to twelve degrees above zero, so it is worth taking a warmer jacket.',
+    explanationEn:
+      'The forecast mentions „saulėta“ (sunny), „pūs stiprus vėjas“ (strong wind = vėjuota), and „iki dvylikos laipsnių šilumos“ (up to 12 °C).',
+    questionLt: 'Koks oras prognozuojamas rytoj?',
+    questionEn: 'What weather is forecast for tomorrow?',
+    options: [
+      'Saulėta, bet vėjuota (iki 12 °C)',
+      'Lietinga ir šalta (iki 2 °C)',
+      'Sninga visą dieną',
+      'Labai karšta (iki 28 °C)',
+    ],
+    correctAnswer: 'Saulėta, bet vėjuota (iki 12 °C)',
+    grammarTopic: 'Būsimasis laikas ir orų prognozė',
+  },
 ];
 
 const MAX_PLAYS_PER_ATTEMPT = 2;
 
+function deterministicShuffle<T>(items: readonly T[], seed: string): T[] {
+  const copy = [...items];
+  let hash = 2166136261;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  let state = hash >>> 0;
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    const j = state % (i + 1);
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
 export const NsaListeningDrill: React.FC<{ onXpEarned?: (xp: number) => void }> = ({
   onXpEarned,
 }) => {
+  const [cefrFilter, setCefrFilter] = useState<'ALL' | 'A1' | 'A2'>('ALL');
+  const [attemptSeed, setAttemptSeed] = useState(0);
   const [idx, setIdx] = useState(0);
   const [playsUsed, setPlaysUsed] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -560,8 +708,71 @@ export const NsaListeningDrill: React.FC<{ onXpEarned?: (xp: number) => void }> 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const ttsAbortRef = useRef<AbortController | null>(null);
 
-  const q = NSA_LISTENING_QUESTIONS[idx];
+  const a1Count = useMemo(
+    () => NSA_LISTENING_QUESTIONS.filter((item) => item.cefr === 'A1').length,
+    []
+  );
+  const a2Count = useMemo(
+    () => NSA_LISTENING_QUESTIONS.filter((item) => item.cefr === 'A2').length,
+    []
+  );
+
+  const filteredQuestions = useMemo(() => {
+    const base =
+      cefrFilter === 'ALL'
+        ? NSA_LISTENING_QUESTIONS
+        : NSA_LISTENING_QUESTIONS.filter((item) => item.cefr === cefrFilter);
+    if (attemptSeed > 0) {
+      return deterministicShuffle(base, `${cefrFilter}-${attemptSeed}`);
+    }
+    return base;
+  }, [cefrFilter, attemptSeed]);
+
+  const q = filteredQuestions[idx] || filteredQuestions[0];
+  const shuffledOptions = useMemo(
+    () => deterministicShuffle(q.options, `${q.id}-${attemptSeed}`),
+    [q.id, q.options, attemptSeed]
+  );
   const canPlay = playsUsed < MAX_PLAYS_PER_ATTEMPT && !isPlaying;
+
+  useEffect(() => {
+    return () => {
+      if (ttsAbortRef.current) {
+        ttsAbortRef.current.abort();
+        ttsAbortRef.current = null;
+      }
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+    };
+  }, []);
+
+  const stopActiveAudio = () => {
+    if (ttsAbortRef.current) {
+      ttsAbortRef.current.abort();
+      ttsAbortRef.current = null;
+    }
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+  };
+
+  const handleFilterChange = (nextFilter: 'ALL' | 'A1' | 'A2') => {
+    if (nextFilter === cefrFilter) return;
+    stopActiveAudio();
+    setCefrFilter(nextFilter);
+    setIdx(0);
+    setPlaysUsed(0);
+    setSelected('');
+    setSubmitted(false);
+    setScore(0);
+    setFinished(false);
+    setRagTip(null);
+    setAudioError(null);
+    setIsPlaying(false);
+  };
 
   const handlePlayAudio = async () => {
     if (!canPlay) return;
@@ -588,6 +799,9 @@ export const NsaListeningDrill: React.FC<{ onXpEarned?: (xp: number) => void }> 
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
+      audio.preservesPitch = true;
+      (audio as HTMLAudioElement & { webkitPreservesPitch?: boolean }).webkitPreservesPitch = true;
+      audio.playbackRate = 1.1;
       audioRef.current = audio;
 
       await new Promise<void>((resolve, reject) => {
@@ -663,15 +877,9 @@ export const NsaListeningDrill: React.FC<{ onXpEarned?: (xp: number) => void }> 
   };
 
   const handleNext = () => {
-    if (ttsAbortRef.current) {
-      ttsAbortRef.current.abort();
-      ttsAbortRef.current = null;
-    }
-    if (audioRef.current) {
-      audioRef.current.pause();
-    }
+    stopActiveAudio();
     setAudioError(null);
-    if (idx + 1 < NSA_LISTENING_QUESTIONS.length) {
+    if (idx + 1 < filteredQuestions.length) {
       setIdx((prev) => prev + 1);
       setPlaysUsed(0);
       setSelected('');
@@ -680,19 +888,14 @@ export const NsaListeningDrill: React.FC<{ onXpEarned?: (xp: number) => void }> 
       setIsPlaying(false);
     } else {
       setFinished(true);
-      onXpEarned?.(score * 10 + 10);
+      onXpEarned?.(Math.min(100, score * 10 + 10));
     }
   };
 
   const handleRestart = () => {
-    if (ttsAbortRef.current) {
-      ttsAbortRef.current.abort();
-      ttsAbortRef.current = null;
-    }
-    if (audioRef.current) {
-      audioRef.current.pause();
-    }
+    stopActiveAudio();
     setAudioError(null);
+    setAttemptSeed((prev) => prev + 1);
     setIdx(0);
     setPlaysUsed(0);
     setSelected('');
@@ -703,38 +906,81 @@ export const NsaListeningDrill: React.FC<{ onXpEarned?: (xp: number) => void }> 
     setIsPlaying(false);
   };
 
+  const filterBar = (
+    <div
+      role="group"
+      aria-label="Filter listening recordings by CEFR level"
+      className="flex flex-wrap items-center gap-1.5"
+    >
+      {(
+        [
+          { id: 'ALL', label: `All (${NSA_LISTENING_QUESTIONS.length})` },
+          { id: 'A1', label: `A1 (${a1Count})` },
+          { id: 'A2', label: `A2 (${a2Count})` },
+        ] as const
+      ).map((tab) => {
+        const active = cefrFilter === tab.id;
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => handleFilterChange(tab.id)}
+            className={`min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-semibold tabular-nums transition cursor-pointer ${
+              active
+                ? 'bg-slate-900 border-slate-900 text-white'
+                : 'bg-white border-slate-200 text-slate-600 hover:border-emerald-400 hover:text-slate-900'
+            }`}
+          >
+            {tab.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   if (finished) {
-    const pct = Math.round((score / NSA_LISTENING_QUESTIONS.length) * 100);
+    const pct = Math.round((score / filteredQuestions.length) * 100);
     return (
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 text-center space-y-3 shadow-xs">
-        <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
-          <Headphones className="w-6 h-6" />
+      <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4 shadow-xs">
+        <div className="flex justify-center">{filterBar}</div>
+        <div className="text-center space-y-3 pt-1">
+          <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
+            <Headphones className="w-6 h-6" />
+          </div>
+          <h3 className="text-lg font-bold text-slate-900">NŠA Listening Complete</h3>
+          <p className="text-sm text-slate-500">
+            Score:{' '}
+            <strong className="text-slate-900 tabular-nums">
+              {score}/{filteredQuestions.length} ({pct}%)
+            </strong>
+          </p>
+          <button
+            type="button"
+            onClick={handleRestart}
+            className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>New Attempt</span>
+          </button>
         </div>
-        <h3 className="text-lg font-bold text-slate-900">NŠA Listening Complete</h3>
-        <p className="text-sm text-slate-500">
-          Score: <strong className="text-slate-900 tabular-nums">{score}/{NSA_LISTENING_QUESTIONS.length} ({pct}%)</strong>
-        </p>
-        <button
-          type="button"
-          onClick={handleRestart}
-          className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          <span>New Attempt</span>
-        </button>
       </div>
     );
   }
 
   return (
     <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xs">
+      {/* Compact CEFR Filter Bar */}
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        {filterBar}
+      </div>
+
       <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
         <div className="flex items-center gap-2">
           <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[11px] font-bold">
             {q.cefr}
           </span>
           <span className="text-xs font-semibold text-slate-500 tabular-nums">
-            Recording {idx + 1} of {NSA_LISTENING_QUESTIONS.length}
+            Recording {idx + 1} of {filteredQuestions.length}
           </span>
         </div>
 
@@ -806,22 +1052,38 @@ export const NsaListeningDrill: React.FC<{ onXpEarned?: (xp: number) => void }> 
         </button>
       </div>
 
-      {/* Question */}
+      {/* Question (A1-first bilingual hierarchy) */}
       <div>
-        <h3 className="text-base font-bold text-slate-900">{q.questionLt}</h3>
-        <p className="text-xs text-slate-500 mt-0.5">{q.questionEn}</p>
+        {q.cefr === 'A1' ? (
+          <>
+            <h3 className="text-base font-bold text-slate-900">{q.questionEn}</h3>
+            <p className="text-xs sm:text-sm font-medium text-emerald-700 mt-1">
+              <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/80 mr-1.5 align-middle">
+                LT
+              </span>
+              <span className="align-middle">{q.questionLt}</span>
+            </p>
+          </>
+        ) : (
+          <>
+            <h3 className="text-base font-bold text-slate-900">{q.questionLt}</h3>
+            <p className="text-xs sm:text-sm font-medium text-slate-600 mt-1">
+              {q.questionEn}
+            </p>
+          </>
+        )}
       </div>
 
       {/* Options */}
       <div className="space-y-2">
-        {q.options.map((opt) => {
+        {shuffledOptions.map((opt) => {
           const isSelected = selected === opt;
           const isRight = submitted && opt === q.correctAnswer;
           const isWrong = submitted && isSelected && opt !== q.correctAnswer;
 
           return (
             <button
-              key={opt}
+              key={`${q.id}-${opt}`}
               type="button"
               disabled={submitted}
               onClick={() => setSelected(opt)}
@@ -932,7 +1194,7 @@ export const NsaListeningDrill: React.FC<{ onXpEarned?: (xp: number) => void }> 
             className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
           >
             <span>
-              {idx + 1 < NSA_LISTENING_QUESTIONS.length ? 'Next Recording' : 'Finish Drill'}
+              {idx + 1 < filteredQuestions.length ? 'Next Recording' : 'Finish Drill'}
             </span>
             <ArrowRight className="w-4 h-4" />
           </button>
