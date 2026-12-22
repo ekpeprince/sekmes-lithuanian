@@ -120,7 +120,9 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
   // Audio playback state (enforces max 2 plays for listening tasks)
   const [audioPlaysUsed, setAudioPlaysUsed] = useState(0);
   const [isAudioPlaying, setIsAudioPlaying] = useState(false);
+  const [audioError, setAudioError] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const ttsAbortRef = useRef<AbortController | null>(null);
 
   // RAG Grammar Tip state
   const [ragExplanation, setRagExplanation] = useState<string | null>(null);
@@ -141,12 +143,19 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    setAudioError(null);
     return () => {
+      if (ttsAbortRef.current) {
+        ttsAbortRef.current.abort();
+        ttsAbortRef.current = null;
+      }
       if (audioRef.current) {
         audioRef.current.pause();
+        audioRef.current = null;
       }
+      setIsAudioPlaying(false);
     };
-  }, []);
+  }, [currentIdx]);
 
   useEffect(() => {
     if (secondsLeft === null || finished) return;
@@ -186,42 +195,65 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
   const handlePlayAudio = async () => {
     if (!exercise?.audioTextLt || !canPlayAudio) return;
     setIsAudioPlaying(true);
-    setAudioPlaysUsed((prev) => prev + 1);
+    setAudioError(null);
+
+    const controller = new AbortController();
+    ttsAbortRef.current = controller;
+    const timeoutId = setTimeout(() => controller.abort(), 15_000);
 
     try {
       const res = await fetch('/api/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: exercise.audioTextLt }),
+        signal: controller.signal,
       });
 
-      if (res.ok) {
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        const audio = new Audio(url);
-        audioRef.current = audio;
+      if (!res.ok) {
+        throw new Error(`TTS request failed with HTTP ${res.status}`);
+      }
+
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      audioRef.current = audio;
+
+      await new Promise<void>((resolve, reject) => {
         audio.onended = () => {
           URL.revokeObjectURL(url);
           setIsAudioPlaying(false);
+          resolve();
         };
         audio.onerror = () => {
           URL.revokeObjectURL(url);
           setIsAudioPlaying(false);
+          reject(new Error('Audio playback failed'));
         };
-        await audio.play();
-        return;
+        audio
+          .play()
+          .then(() => {
+            setAudioPlaysUsed((prev) => prev + 1);
+          })
+          .catch((playErr) => {
+            URL.revokeObjectURL(url);
+            setIsAudioPlaying(false);
+            reject(playErr);
+          });
+      });
+    } catch (err) {
+      const isAbortedByTimeout = err instanceof Error && err.name === 'AbortError';
+      if (ttsAbortRef.current === controller) {
+        setAudioError(
+          isAbortedByTimeout
+            ? 'Audio timed out. Tap Play to try again.'
+            : 'Could not load audio. Tap Play to try again.'
+        );
       }
-    } catch {
-      // Fallback to browser SpeechSynthesis
-    }
-
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      const utter = new SpeechSynthesisUtterance(exercise.audioTextLt);
-      utter.lang = 'lt-LT';
-      utter.onend = () => setIsAudioPlaying(false);
-      utter.onerror = () => setIsAudioPlaying(false);
-      window.speechSynthesis.speak(utter);
-    } else {
+    } finally {
+      clearTimeout(timeoutId);
+      if (ttsAbortRef.current === controller) {
+        ttsAbortRef.current = null;
+      }
       setIsAudioPlaying(false);
     }
   };
@@ -767,6 +799,12 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                       )}
                     </button>
                   </div>
+                )}
+              {(exercise.type === 'audio_match' || exercise.type === 'listening') &&
+                audioError && (
+                  <p role="alert" className="text-xs font-medium text-rose-600 px-1">
+                    {audioError}
+                  </p>
                 )}
 
               {/* NŠA Reading Comprehension Card */}
