@@ -988,9 +988,22 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                     disabled={submitted || isGradingWriting}
                     value={writingText}
                     onChange={(e) => setWritingText(e.target.value)}
-                    placeholder="Rašykite čia bendrine lietuvių kalba..."
+                    placeholder={
+                      module.cefr === 'A1'
+                        ? 'Write your response in Lithuanian (use the letter bar below for ą, č, ę, ė, į, š, ų, ū, ž)...'
+                        : 'Rašykite čia bendrine lietuvių kalba... (Write in standard Lithuanian)'
+                    }
                     className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 disabled:bg-slate-50"
                   />
+
+                  <div className="flex items-center justify-between gap-2 flex-wrap pt-0.5">
+                    <span className="text-[11px] font-medium text-slate-600">
+                      Tap to insert Lithuanian letters (↑ for capitals):
+                    </span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200/80">
+                      Diacritics Required
+                    </span>
+                  </div>
 
                   <DiacriticQuickBar
                     onInsert={handleInsertDiacritic}
@@ -1063,12 +1076,31 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                         handleCheck();
                       }
                     }}
-                    placeholder="Įrašykite atsakymą bendrine lietuvių kalba..."
+                    placeholder={
+                      module.cefr === 'A1'
+                        ? 'Type your Lithuanian answer here (use the letter bar below for ą, č, ę, ė, į, š, ų, ū, ž)...'
+                        : 'Įrašykite atsakymą bendrine lietuvių kalba... (Type in standard Lithuanian)'
+                    }
                     className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 disabled:bg-slate-50"
                   />
+                  <div className="flex items-center justify-between gap-2 flex-wrap pt-0.5">
+                    <span className="text-[11px] font-medium text-slate-600">
+                      Tap to insert Lithuanian letters (↑ for capitals):
+                    </span>
+                    {exercise.strictDiacritics && (
+                      <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200/80">
+                        Diacritics Required
+                      </span>
+                    )}
+                  </div>
                   <DiacriticQuickBar onInsert={handleInsertDiacritic} disabled={submitted} />
                   {exercise.hint && !node.hideHints && !submitted && (
-                    <p className="text-xs text-slate-500">Hint: {exercise.hint}</p>
+                    <div className="rounded-xl bg-amber-50/80 border border-amber-200/80 px-3 py-2 text-xs font-medium text-amber-900 leading-relaxed">
+                      <span className="font-bold">
+                        {exercise.strictDiacritics ? 'Diacritic Hint: ' : 'Hint: '}
+                      </span>
+                      <span>{exercise.hint}</span>
+                    </div>
                   )}
                 </div>
               ) : exercise.type === 'sentence_builder' ? (
@@ -1168,17 +1200,17 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                       {isCorrect ? (
                         <>
                           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                          <span>Teisingai!</span>
+                          <span>Teisingai! • Correct!</span>
                         </>
                       ) : diacriticMismatch ? (
                         <>
                           <XCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                          <span>Patikrinkite diakritinius ženklus (ą, č, ę, ė, į, š, ų, ū, ž)</span>
+                          <span>Check Lithuanian diacritics (ą, č, ę, ė, į, š, ų, ū, ž) — Patikrinkite diakritinius ženklus.</span>
                         </>
                       ) : (
                         <>
                           <XCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                          <span>Teisingas atsakymas: {exercise.correctAnswer}</span>
+                          <span>Correct answer (Teisingas atsakymas): {exercise.correctAnswer}</span>
                         </>
                       )}
                     </div>
