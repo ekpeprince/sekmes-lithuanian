@@ -34,6 +34,7 @@ export interface NsaExercise {
   promptLt: string;
   promptEn: string;
   audioTextLt?: string; // Used for audio_match and listening (max 2 plays in listening)
+  audioTranscriptEn?: string;
   maxAudioPlays?: number; // 2 for official NŠA listening tasks
   sentenceWithBlank?: string;
   sentenceTranslationEn?: string;
@@ -47,6 +48,7 @@ export interface NsaExercise {
   grammarTopic: string;
   hint?: string;
   explanation: string;
+  explanationEn?: string;
 }
 
 export interface CurriculumNode {
@@ -196,12 +198,14 @@ interface UnitBlueprint {
   }>;
   listeningItems: Array<{
     audioTextLt: string;
+    audioTranscriptEn?: string;
     questionLt: string;
     questionEn: string;
     options: string[];
     correct: string;
     topic: string;
     explanation: string;
+    explanationEn?: string;
   }>;
   writingPrompt: NsaWritingPrompt;
 }
@@ -322,11 +326,13 @@ function buildUnitFromBlueprint(bp: UnitBlueprint): NsaModule {
       promptLt: l.questionLt,
       promptEn: l.questionEn,
       audioTextLt: l.audioTextLt,
+      audioTranscriptEn: l.audioTranscriptEn,
       maxAudioPlays: 2,
       options: l.options,
       correctAnswer: l.correct,
       grammarTopic: l.topic,
       explanation: l.explanation,
+      explanationEn: l.explanationEn,
     })),
   ];
 
@@ -567,21 +573,25 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
     listeningItems: [
       {
         audioTextLt: 'Laba diena! Mano vardas Tomas. Aš esu programuotojas ir gyvenu Kaune.',
+        audioTranscriptEn: 'Good afternoon! My name is Tomas. I am a programmer and I live in Kaunas.',
         questionLt: 'Kuo dirba Tomas?',
         questionEn: 'What is Tomas’s job?',
         options: ['Programuotojas', 'Mokytojas', 'Gydytojas', 'Virėjas'],
         correct: 'Programuotojas',
         topic: 'Prisistatymo klausymas (A1)',
         explanation: 'Tomas prisistatė: „Aš esu programuotojas“.',
+        explanationEn: 'Tomas introduces himself with „Aš esu programuotojas“ ("I am a programmer").',
       },
       {
         audioTextLt: 'Sveiki! Aš esu Elena iš Ispanijos. Dabar mokausi lietuvių kalbos Vilniuje.',
+        audioTranscriptEn: 'Hello! I am Elena from Spain. Right now I am learning Lithuanian in Vilnius.',
         questionLt: 'Iš kurios šalies yra Elena?',
         questionEn: 'Which country is Elena from?',
         options: ['Iš Ispanijos', 'Iš Italijos', 'Iš Lenkijos', 'Iš Vokietijos'],
         correct: 'Iš Ispanijos',
         topic: 'Kilmė (iš + Kilmininkas)',
         explanation: 'Elena pasakė: „Aš esu Elena iš Ispanijos“.',
+        explanationEn: 'Elena says „Aš esu Elena iš Ispanijos“ ("I am Elena from Spain"). „Iš“ + Genitive (Kilmininkas) expresses origin.',
       },
     ],
     writingPrompt: {
@@ -708,21 +718,25 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
     listeningItems: [
       {
         audioTextLt: 'Laba diena! Vaistinė šiandien dirba iki aštuonioliktos valandos.',
+        audioTranscriptEn: 'Good afternoon! The pharmacy is open today until six o’clock (18:00).',
         questionLt: 'Iki kelintos valandos šiandien dirba vaistinė?',
         questionEn: 'Until what time is the pharmacy open today?',
         options: ['Iki 18:00', 'Iki 16:00', 'Iki 20:00', 'Iki 08:00'],
         correct: 'Iki 18:00',
         topic: 'Valandų klausymas',
         explanation: 'Aštuoniolikta valanda = 18:00.',
+        explanationEn: '„Iki aštuonioliktos valandos“ means "until the 18th hour" (18:00).',
       },
       {
         audioTextLt: 'Jūsų pirkiniai kainuoja dvidešimt penkis eurus ir penkiasdešimt centų.',
+        audioTranscriptEn: 'Your groceries cost twenty-five euros and fifty cents.',
         questionLt: 'Kiek kainuoja pirkiniai?',
         questionEn: 'How much do the groceries cost?',
         options: ['25,50 €', '52,50 €', '15,50 €', '25,05 €'],
         correct: '25,50 €',
         topic: 'Kainų supratimas',
         explanation: 'Dvidešimt penki eurai ir penkiasdešimt centų = 25,50 €.',
+        explanationEn: '„Dvidešimt penkis eurus“ (25 euros) + „penkiasdešimt centų“ (50 cents) equals 25,50 €.',
       },
     ],
     writingPrompt: {
@@ -848,21 +862,25 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
     listeningItems: [
       {
         audioTextLt: 'Mano šeima nėra didelė. Turiu tėvus ir vieną jaunesnę seserį, kuri gyvena Kaune.',
+        audioTranscriptEn: 'My family is not large. I have parents and one younger sister who lives in Kaunas.',
         questionLt: 'Kur gyvena kalbėtojo sesuo?',
         questionEn: 'Where does the speaker’s sister live?',
         options: ['Kaune', 'Vilniuje', 'Klaipėdoje', 'Šiauliuose'],
         correct: 'Kaune',
         topic: 'Šeima ir Vietininkas',
         explanation: 'Sesuo gyvena Kaune.',
+        explanationEn: 'Listen for „kuri gyvena Kaune“ ("who lives in Kaunas"). „Kaune“ is the Locative (Vietininkas) form of Kaunas.',
       },
       {
         audioTextLt: 'Mūsų naujas butas labai patogus: yra du miegamieji, virtuvė ir balkonas, bet nėra garažo.',
+        audioTranscriptEn: 'Our new apartment is very comfortable: there are two bedrooms, a kitchen, and a balcony, but there is no garage.',
         questionLt: 'Ko nėra naujame bute?',
         questionEn: 'What is missing in the new apartment?',
         options: ['Garažo', 'Balkono', 'Virtuvės', 'Miegamųjų'],
         correct: 'Garažo',
         topic: 'Kilmininkas po „nėra“',
         explanation: 'Kalbėtojas pasakė: „bet nėra garažo“.',
+        explanationEn: 'The speaker ends with „bet nėra garažo“ ("but there is no garage"). „Nėra“ always takes the Genitive (Kilmininkas).',
       },
     ],
     writingPrompt: {
@@ -989,21 +1007,25 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
     listeningItems: [
       {
         audioTextLt: 'Laba diena! Norėčiau puodelio žaliosios arbatos be cukraus ir vienos bandelės su cinamonu.',
+        audioTranscriptEn: 'Good afternoon! I would like a cup of green tea without sugar and one cinnamon bun.',
         questionLt: 'Kokio gėrimo užsisakė klientas?',
         questionEn: 'Which drink did the customer order?',
         options: ['Žaliosios arbatos be cukraus', 'Juodos kavos su pienu', 'Apelsinų sulčių', 'Gazuoto vandens'],
         correct: 'Žaliosios arbatos be cukraus',
         topic: 'Užsakymas kavinėje (klausymas)',
         explanation: 'Klientas paprašė žaliosios arbatos be cukraus.',
+        explanationEn: 'The customer asks for „puodelio žaliosios arbatos be cukraus“ ("a cup of green tea without sugar").',
       },
       {
         audioTextLt: 'Atsiprašau, šaltibarščių šiandien jau nebėra, bet turime labai skanios grybų sriubos.',
+        audioTranscriptEn: 'I am sorry, we are out of cold beet soup today, but we have very delicious mushroom soup.',
         questionLt: 'Kokią sriubą siūlo padavėja?',
         questionEn: 'Which soup does the server offer?',
         options: ['Grybų sriubos', 'Šaltibarščių', 'Pomidorų sriubos', 'Sriubos nėra'],
         correct: 'Grybų sriubos',
         topic: 'Kilmininkas (sriubos)',
         explanation: 'Padavėja pasiūlė grybų sriubos.',
+        explanationEn: '„Šaltibarščių jau nebėra“ means cold beet soup is sold out; the server offers „grybų sriubos“ (mushroom soup).',
       },
     ],
     writingPrompt: {
@@ -1130,21 +1152,25 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
     listeningItems: [
       {
         audioTextLt: 'Atsiprašau, kaip nueiti iki Katedros aikštės? Eikite tiesiai šia gatve ir po šviesoforo pasukite į kairę.',
+        audioTranscriptEn: 'Excuse me, how do I walk to Cathedral Square? Go straight down this street and after the traffic light turn left.',
         questionLt: 'Kur reikia pasukti po šviesoforo?',
         questionEn: 'Which way should you turn after the traffic light?',
         options: ['Į kairę', 'Į dešinę', 'Atgal', 'Nereikia sukti'],
         correct: 'Į kairę',
         topic: 'Krypčių klausymas',
         explanation: 'Nurodyta: „po šviesoforo pasukite į kairę“.',
+        explanationEn: 'Listen for „po šviesoforo pasukite į kairę“ ("after the traffic light turn left").',
       },
       {
         audioTextLt: 'Greitasis traukinys į Klaipėdą išvyksta iš antrojo kelio. Prašome pasiruošti bilietus.',
+        audioTranscriptEn: 'The express train to Klaipėda departs from track 2. Please have your tickets ready.',
         questionLt: 'Iš kurio kelio išvyksta traukinys į Klaipėdą?',
         questionEn: 'From which track does the train to Klaipėda depart?',
         options: ['Iš 2 kelio', 'Iš 1 kelio', 'Iš 3 kelio', 'Iš 5 kelio'],
         correct: 'Iš 2 kelio',
         topic: 'Stoties pranešimo klausymas',
         explanation: 'Traukinys išvyksta iš antrojo (2) kelio.',
+        explanationEn: '„Iš antrojo kelio“ means "from the second track (track 2)".',
       },
     ],
     writingPrompt: {
@@ -1278,21 +1304,25 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
     listeningItems: [
       {
         audioTextLt: 'Laisvalaikiu man labai patinka bėgioti Vingio parke ir savaitgaliais gaminti lietuviškus patiekalus.',
+        audioTranscriptEn: 'In my free time I really like jogging in Vingis Park and cooking Lithuanian dishes on weekends.',
         questionLt: 'Kur kalbėtojas mėgsta bėgioti?',
         questionEn: 'Where does the speaker like to jog?',
         options: ['Vingio parke', 'Prie jūros', 'Sporto klube', 'Stadione Kaune'],
         correct: 'Vingio parke',
         topic: 'Laisvalaikis ir Vietininkas',
         explanation: 'Kalbėtojas paminėjo: „bėgioti Vingio parke“.',
+        explanationEn: 'The speaker says „bėgioti Vingio parke“ ("to jog in Vingis Park"). „Parke“ is the Locative case.',
       },
       {
         audioTextLt: 'Aš dirbu dizaineriu nuo pirmadienio iki penktadienio, o šeštadienį lankau lietuvių kalbos kursus.',
+        audioTranscriptEn: 'I work as a designer from Monday to Friday, and on Saturday I attend Lithuanian language classes.',
         questionLt: 'Kada kalbėtojas lanko lietuvių kalbos kursus?',
         questionEn: 'When does the speaker attend Lithuanian classes?',
         options: ['Šeštadienį', 'Pirmadienį', 'Penktadienį', 'Sekmadienį'],
         correct: 'Šeštadienį',
         topic: 'Darbas ir savaitės dienos',
         explanation: 'Kursai vyksta šeštadienį.',
+        explanationEn: 'Listen for „o šeštadienį lankau lietuvių kalbos kursus“ ("and on Saturday I attend Lithuanian language classes").',
       },
     ],
     writingPrompt: {

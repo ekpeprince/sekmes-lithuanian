@@ -456,6 +456,8 @@ interface ListeningQuestion {
   id: string;
   cefr: 'A1' | 'A2';
   audioTextLt: string;
+  transcriptEn: string;
+  explanationEn: string;
   questionLt: string;
   questionEn: string;
   options: string[];
@@ -469,6 +471,10 @@ const NSA_LISTENING_QUESTIONS: ListeningQuestion[] = [
     cefr: 'A1',
     audioTextLt:
       'Laba diena! Traukinys iš Vilniaus į Kauną išvyksta keturioliktą valandą penkiolika minučių iš trečiojo kelio.',
+    transcriptEn:
+      'Good afternoon! The train from Vilnius to Kaunas departs at 14:15 from track 3.',
+    explanationEn:
+      'Listen for „iš trečiojo kelio“ ("from the third track / track 3"). „Keturioliktą valandą penkiolika minučių“ is the departure time (14:15), not the platform.',
     questionLt: 'Iš kurio kelio išvyksta traukinys į Kauną?',
     questionEn: 'From which track does the train to Kaunas depart?',
     options: ['Iš 1 kelio', 'Iš 2 kelio', 'Iš 3 kelio', 'Iš 4 kelio'],
@@ -480,6 +486,10 @@ const NSA_LISTENING_QUESTIONS: ListeningQuestion[] = [
     cefr: 'A1',
     audioTextLt:
       'Sveiki! Norėčiau puodelio juodos kavos be cukraus ir vieno obuolių pyrago gabalėlio. Ar galima mokėti kortele?',
+    transcriptEn:
+      'Hello! I would like a cup of black coffee without sugar and one slice of apple pie. Can I pay by card?',
+    explanationEn:
+      'The customer orders „puodelio juodos kavos be cukraus“ (black coffee without sugar) and „vieno obuolių pyrago gabalėlio“ (one slice of apple pie). Both „kavos“ and „pyrago“ use the partitive Genitive (Kilmininkas).',
     questionLt: 'Ko užsisako klientas kavinėje?',
     questionEn: 'What does the customer order at the café?',
     options: [
@@ -496,6 +506,10 @@ const NSA_LISTENING_QUESTIONS: ListeningQuestion[] = [
     cefr: 'A2',
     audioTextLt:
       'Laba diena, čia šeimos klinika. Primename, kad jūsų vizitas pas gydytoją vyks ketvirtadienį dešimtą valandą ryto. Prašome atsinešti asmens tapatybės kortelę.',
+    transcriptEn:
+      'Good afternoon, this is the family clinic. We remind you that your doctor’s appointment will take place on Thursday at 10:00 in the morning. Please bring your identity card.',
+    explanationEn:
+      'The clinic confirms „ketvirtadienį dešimtą valandą ryto“ ("on Thursday at 10:00 in the morning").',
     questionLt: 'Kada vyks vizitas pas gydytoją?',
     questionEn: 'When is the doctor’s appointment?',
     options: [
@@ -512,6 +526,10 @@ const NSA_LISTENING_QUESTIONS: ListeningQuestion[] = [
     cefr: 'A2',
     audioTextLt:
       'Praeitą savaitgalį planavome važiuoti prie jūros į Palangą, bet labai lijo, todėl likome Vilniuje ir aplankėme Nacionalinį muziejų.',
+    transcriptEn:
+      'Last weekend we planned to drive to the seaside in Palanga, but it rained heavily, so we stayed in Vilnius and visited the National Museum.',
+    explanationEn:
+      'The reason is „bet labai lijo, todėl likome Vilniuje“ ("but it rained heavily, so we stayed in Vilnius"). „Todėl“ means "therefore / so".',
     questionLt: 'Kodėl jie liko Vilniuje?',
     questionEn: 'Why did they stay in Vilnius?',
     options: [
@@ -825,13 +843,71 @@ export const NsaListeningDrill: React.FC<{ onXpEarned?: (xp: number) => void }> 
         })}
       </div>
 
-      {/* Transcript + RAG feedback after submission */}
+      {/* Transcript + Explanation + RAG feedback after submission */}
       {submitted && (
-        <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-1.5 text-xs">
-          <div className="font-bold text-slate-700">Transcript (Bendrinė lietuvių kalba):</div>
-          <p className="text-slate-800 leading-relaxed">{q.audioTextLt}</p>
+        <div
+          className={`rounded-2xl border p-4 space-y-3 text-xs ${
+            selected === q.correctAnswer
+              ? 'bg-emerald-50/70 border-emerald-200 text-emerald-950'
+              : 'bg-rose-50/70 border-rose-200 text-rose-950'
+          }`}
+        >
+          {/* 1. Explicit Right / Wrong Status Header */}
+          <div className="flex items-start gap-2 font-bold text-sm">
+            {selected === q.correctAnswer ? (
+              <>
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                <span>Teisingai! • Correct!</span>
+              </>
+            ) : (
+              <>
+                <XCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <span>Not quite — Correct answer: {q.correctAnswer}</span>
+              </>
+            )}
+          </div>
+
+          {/* 2. Clear English Explanation */}
+          <p
+            className={`leading-relaxed ${
+              selected === q.correctAnswer ? 'text-emerald-900' : 'text-rose-900'
+            }`}
+          >
+            {q.explanationEn}
+          </p>
+
+          {/* 3. Bilingual Transcript (LT + EN) */}
+          <div
+            className={`pt-2.5 border-t space-y-1.5 ${
+              selected === q.correctAnswer ? 'border-emerald-200/80' : 'border-rose-200/80'
+            }`}
+          >
+            <div className="font-bold uppercase tracking-wider text-[10px] text-slate-600">
+              Transcript
+            </div>
+            <p className="text-slate-900 leading-relaxed">
+              <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-100/80 text-emerald-800 mr-1.5 align-middle">
+                LT
+              </span>
+              <span className="align-middle">{q.audioTextLt}</span>
+            </p>
+            <p className="text-slate-700 leading-relaxed">
+              <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-700 mr-1.5 align-middle">
+                EN
+              </span>
+              <span className="align-middle">{q.transcriptEn}</span>
+            </p>
+          </div>
+
+          {/* 4. Optional RAG Grammar Tip */}
           {ragTip && (
-            <p className="pt-1.5 border-t border-slate-200 text-slate-700 leading-relaxed">
+            <p
+              className={`pt-2 border-t leading-relaxed ${
+                selected === q.correctAnswer
+                  ? 'border-emerald-200/80 text-emerald-900'
+                  : 'border-rose-200/80 text-rose-950'
+              }`}
+            >
               {ragTip}
             </p>
           )}

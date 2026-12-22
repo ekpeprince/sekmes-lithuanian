@@ -1237,6 +1237,45 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                     {exercise.explanation}
                   </p>
 
+                  {exercise.explanationEn && (
+                    <p className={`text-xs leading-relaxed ${isCorrect ? 'text-emerald-950' : 'text-rose-950'}`}>
+                      <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/80 text-slate-700 border border-slate-200/80 mr-1.5 align-middle">
+                        EN
+                      </span>
+                      <span className="align-middle">{exercise.explanationEn}</span>
+                    </p>
+                  )}
+
+                  {exercise.type === 'listening' && exercise.audioTextLt && (
+                    <div
+                      className={`pt-2.5 border-t space-y-1.5 text-xs ${
+                        isCorrect ? 'border-emerald-200/80' : 'border-rose-200/80'
+                      }`}
+                    >
+                      <div
+                        className={`text-[10px] font-bold uppercase tracking-wider ${
+                          isCorrect ? 'text-emerald-800' : 'text-rose-800'
+                        }`}
+                      >
+                        Audio Transcript
+                      </div>
+                      <p className="leading-relaxed">
+                        <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-100/80 text-emerald-800 mr-1.5 align-middle">
+                          LT
+                        </span>
+                        <span className="align-middle">{exercise.audioTextLt}</span>
+                      </p>
+                      {exercise.audioTranscriptEn && (
+                        <p className="leading-relaxed">
+                          <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/80 text-slate-700 border border-slate-200/80 mr-1.5 align-middle">
+                            EN
+                          </span>
+                          <span className="align-middle">{exercise.audioTranscriptEn}</span>
+                        </p>
+                      )}
+                    </div>
+                  )}
+
                   {!isCorrect && (isLoadingRag || ragExplanation) && (
                     <div className="pt-2.5 border-t border-rose-200/80">
                       {isLoadingRag ? (
