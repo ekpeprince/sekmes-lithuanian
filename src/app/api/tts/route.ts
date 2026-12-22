@@ -63,7 +63,7 @@ async function synthesizeLithuanianWav(text: string): Promise<Buffer> {
               text: cacheKey,
               speechMetadata: {
                 style:
-                  'Warm, natural, clear standard Lithuanian (Bendrinė lietuvių kalba) pronunciation at a slightly brisk, natural conversational pace.',
+                  'Warm, friendly, encouraging Lithuanian language tutor voice speaking clear standard Lithuanian (Bendrinė lietuvių kalba) with natural expressive intonation, gentle pauses between clauses, and a smooth, unhurried ending on the final syllable.',
               },
             } as any,
           ],
@@ -88,7 +88,12 @@ async function synthesizeLithuanianWav(text: string): Promise<Buffer> {
     const rawBytes = Buffer.from(audioPart.inlineData.data, 'base64');
     const isAlreadyWav =
       rawBytes.length >= 4 && rawBytes.subarray(0, 4).toString('ascii') === 'RIFF';
-    const wavBuffer = isAlreadyWav ? rawBytes : pcm24kToWav(rawBytes, 24000, 1);
+    // Append 400ms of trailing silence (24kHz * 2 bytes/sample * 0.4s = 19200 bytes)
+    // so HTML5 <audio> never clips the final syllable at 1.1x playback rate.
+    const trailingSilence = Buffer.alloc(19200);
+    const wavBuffer = isAlreadyWav
+      ? rawBytes
+      : pcm24kToWav(Buffer.concat([rawBytes, trailingSilence]), 24000, 1);
 
     if (ttsWavCache.size >= MAX_TTS_CACHE_ENTRIES) {
       const oldestKey = ttsWavCache.keys().next().value;
@@ -108,16 +113,19 @@ async function handleTtsRequest(rawText: string, request: NextRequest, isGet: bo
     return new Response('Missing text parameter', { status: 400 });
   }
 
-  let naturalSpeech = text.replace(/!+/g, '.');
+  let naturalSpeech = text.replace(/!{2,}/g, '!');
   naturalSpeech = naturalSpeech.replace(/\.{2,}/g, '.');
-  naturalSpeech = naturalSpeech.replace(/([,?.])(?=[^\s])/g, '$1 ');
+  naturalSpeech = naturalSpeech.replace(/([,?.!])(?=[^\s])/g, '$1 ');
   naturalSpeech = naturalSpeech.replace(/\s+/g, ' ').trim();
 
   if (!naturalSpeech) {
     return new Response('Missing text parameter', { status: 400 });
   }
 
-  const normalizedSlice = naturalSpeech.slice(0, 300);
+  let normalizedSlice = naturalSpeech.slice(0, 300).trim();
+  if (!/[.!?]$/.test(normalizedSlice)) {
+    normalizedSlice = `${normalizedSlice}.`;
+  }
 
   // Rate-limit only uncached requests (in-memory cache hits cost $0)
   if (!ttsWavCache.has(normalizedSlice)) {

@@ -133,7 +133,7 @@ export async function downloadOfflineAudioPack(
   for (const phrase of phrases) {
     let fetchedFromNetwork = false;
     try {
-      const audioUrl = `/api/tts?text=${encodeURIComponent(phrase.trim())}&v=5`;
+      const audioUrl = `/api/tts?text=${encodeURIComponent(phrase.trim())}&v=6`;
       const request = new Request(audioUrl, { method: 'GET' });
 
       // Check if already in cache

@@ -213,7 +213,7 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
 
     try {
       const res = await fetch(
-        `/api/tts?text=${encodeURIComponent(textToSpeak)}&v=5`,
+        `/api/tts?text=${encodeURIComponent(textToSpeak)}&v=6`,
         {
           method: 'GET',
           signal: controller.signal,
@@ -986,14 +986,17 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                         <button
                           type="button"
                           disabled={isAudioPlaying}
-                          onClick={() =>
-                            handlePlayAudio(
-                              [
-                                exercise.readingCard!.header,
-                                ...exercise.readingCard!.bodyLines,
-                              ].join('. ')
-                            )
-                          }
+                          onClick={() => {
+                            const formattedLines = exercise.readingCard!.bodyLines.map((line) =>
+                              line.replace(/:\s*/g, ' — ')
+                            );
+                            const script = [
+                              'Skaitykime kartu',
+                              exercise.readingCard!.header,
+                              ...formattedLines,
+                            ].join('. ');
+                            void handlePlayAudio(script);
+                          }}
                           className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200/90 text-slate-700 text-xs font-semibold transition-colors duration-150 disabled:opacity-50 cursor-pointer shrink-0"
                           title="Listen to Lithuanian pronunciation"
                         >

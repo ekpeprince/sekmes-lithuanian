@@ -207,7 +207,7 @@ class SoundManager {
 
     try {
       const isSlow = typeof optionsOrOnEnd === 'object' && Boolean(optionsOrOnEnd?.slow);
-      const audio = new Audio(`/api/tts?text=${encodeURIComponent(cleanText)}&v=5`);
+      const audio = new Audio(`/api/tts?text=${encodeURIComponent(cleanText)}&v=6`);
       audio.preservesPitch = true;
       (audio as HTMLAudioElement & { webkitPreservesPitch?: boolean }).webkitPreservesPitch = true;
       audio.playbackRate = isSlow ? 0.8 : 1.1;

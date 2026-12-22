@@ -785,7 +785,7 @@ export const NsaListeningDrill: React.FC<{ onXpEarned?: (xp: number) => void }> 
 
     try {
       const res = await fetch(
-        `/api/tts?text=${encodeURIComponent(q.audioTextLt.trim())}&v=5`,
+        `/api/tts?text=${encodeURIComponent(q.audioTextLt.trim())}&v=6`,
         {
           method: 'GET',
           signal: controller.signal,
