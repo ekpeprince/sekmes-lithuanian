@@ -4,7 +4,6 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import {
   Dumbbell,
-  Heart,
   Trophy,
   Play,
   Zap,
@@ -71,7 +70,6 @@ const VOCABULARY_DECK = [
 export default function PracticePage() {
   const {
     progress,
-    refillHearts,
     resolveMistakeById,
     saveSpeedDrillScoreVal,
     recordVoiceDrill,
@@ -360,21 +358,10 @@ export default function PracticePage() {
           <h1 className="text-lg font-bold tracking-tight text-slate-900">Practice</h1>
         )}
 
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-slate-50 border border-slate-200/80 text-xs font-semibold text-slate-800 tabular-nums">
-            <Heart className="h-3.5 w-3.5 fill-rose-500 text-rose-500 shrink-0" />
-            <span>{progress.hearts}/5</span>
-          </div>
-          {progress.hearts < 5 && (
-            <button
-              type="button"
-              onClick={() => refillHearts()}
-              className="inline-flex items-center h-8 px-3 rounded-lg bg-[#059669] hover:bg-[#047857] text-white text-xs font-semibold transition-colors duration-150 cursor-pointer"
-            >
-              Refill
-            </button>
-          )}
-        </div>
+        <span className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-[#059669] text-[11px] font-semibold shrink-0">
+          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+          <span>No Penalty</span>
+        </span>
       </header>
 
       <div className="mx-auto max-w-4xl px-4 sm:px-8 pt-5 sm:pt-8">
@@ -414,25 +401,10 @@ export default function PracticePage() {
             </p>
           </div>
 
-          {/* Desktop Hearts & Refill Bar */}
-          <div className="hidden md:flex items-center gap-2.5 bg-white px-3 py-2 rounded-xl border border-slate-200/80 shrink-0">
-            <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-800 tabular-nums">
-              <Heart className="h-4 w-4 fill-rose-500 text-rose-500" />
-              <span>{progress.hearts}/5</span>
-            </div>
-            <div className="h-4 w-px bg-slate-200/80" aria-hidden="true" />
-            <button
-              type="button"
-              onClick={() => refillHearts()}
-              disabled={progress.hearts >= 5}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-150 ${
-                progress.hearts >= 5
-                  ? 'bg-slate-50 text-slate-400 cursor-default'
-                  : 'bg-[#059669] hover:bg-[#047857] text-white cursor-pointer'
-              }`}
-            >
-              {progress.hearts >= 5 ? 'Full' : 'Refill Hearts'}
-            </button>
+          {/* Desktop Penalty-Free Mode Badge */}
+          <div className="hidden md:inline-flex items-center gap-2 bg-emerald-50/80 px-3.5 py-2 rounded-full border border-emerald-200/80 text-[#059669] text-xs font-semibold shrink-0">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>Penalty-Free Mode</span>
           </div>
         </div>
 
