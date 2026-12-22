@@ -373,10 +373,23 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
       sounds.playError();
       addMistake({
         id: `${module.id}_${node.id}_${exercise.id}`,
-        exercisePrompt: `${exercise.promptLt} (${exercise.promptEn})`,
+        exercisePrompt:
+          module.cefr === 'A1' && exercise.promptEn
+            ? `${exercise.promptEn} (${exercise.promptLt})`
+            : `${exercise.promptLt} (${exercise.promptEn})`,
+        exerciseType: exercise.type,
         correctAnswer: exercise.correctAnswer,
         userAnswer: answer.trim(),
-        explanation: exercise.explanation,
+        explanation: exercise.explanationEn
+          ? `${exercise.explanationEn} (${exercise.explanation})`
+          : exercise.explanation,
+        options: exercise.options?.length ? exercise.options : undefined,
+        sentenceWithBlank: exercise.sentenceWithBlank,
+        sentenceTranslationEn: exercise.sentenceTranslationEn,
+        readingContext: exercise.readingCard
+          ? [exercise.readingCard.header, ...exercise.readingCard.bodyLines].join(' • ')
+          : undefined,
+        strictDiacritics: exercise.strictDiacritics,
         audioText: exercise.audioTextLt || exercise.correctAnswer,
       });
       void fetchRagExplanation(answer);
@@ -458,9 +471,18 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
         } else {
           sounds.playError();
           if (graded.correctedLithuanian) {
+            const promptTitle =
+              module.cefr === 'A1' && exercise.writingPrompt.titleEn
+                ? exercise.writingPrompt.titleEn
+                : exercise.writingPrompt.title;
+            const promptInstructions =
+              module.cefr === 'A1' && exercise.writingPrompt.instructionsEn
+                ? exercise.writingPrompt.instructionsEn
+                : exercise.writingPrompt.instructions;
             addMistake({
               id: `${module.id}_${node.id}_${exercise.id}`,
-              exercisePrompt: `${exercise.writingPrompt.title}: ${exercise.writingPrompt.instructions}`,
+              exercisePrompt: `${promptTitle}: ${promptInstructions}`,
+              exerciseType: 'writing',
               correctAnswer: graded.correctedLithuanian,
               userAnswer: writingText.trim(),
               explanation: graded.examinerNote || exercise.explanation,

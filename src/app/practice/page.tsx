@@ -24,6 +24,7 @@ import { useGame } from '@/context/GameContext';
 import { sounds } from '@/lib/audio';
 import { haptics } from '@/lib/haptics';
 import { AudioSpeaker } from '@/components/AudioSpeaker';
+import { MistakeRetryCard } from '@/components/MistakeRetryCard';
 import { SpeakingLab } from '@/components/SpeakingLab';
 import { NsaWritingMock, NsaListeningDrill } from '@/components/PracticeExamDrills';
 import { useActiveTimer } from '@/hooks/useActiveTimer';
@@ -899,56 +900,26 @@ export default function PracticePage() {
               </div>
             ) : (
               <div className="flex flex-col gap-4">
-                <div className="flex items-center justify-between mb-2 px-1">
-                  <h3 className="text-lg font-black text-slate-800">
-                    Review & Clear Missed Exercises ({mistakes.length})
-                  </h3>
-                  <span className="text-xs font-bold text-sky-600">
-                    +5 XP for each mistake cleared
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-1 px-1">
+                  <div>
+                    <h3 className="text-lg font-bold tracking-tight text-slate-900 tabular-nums">
+                      Active Mistake Retry ({mistakes.length})
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Answer each missed exercise correctly to clear it and earn +5 XP.
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center self-start sm:self-center text-xs font-semibold text-[#059669] bg-emerald-50 border border-emerald-200/80 px-2.5 py-1 rounded-full tabular-nums shrink-0">
+                    +5 XP per mistake solved
                   </span>
                 </div>
 
                 {mistakes.map((m) => (
-                  <div
+                  <MistakeRetryCard
                     key={m.id}
-                    className="p-5 rounded-2xl bg-white border-2 border-slate-200 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
-                  >
-                    <div className="flex-1">
-                      <div className="text-sm font-black text-slate-900 mb-1">
-                        {m.exercisePrompt}
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-3 text-xs">
-                        {m.userAnswer && (
-                          <span className="text-rose-600 font-bold">
-                            Your answer: <span className="line-through">{m.userAnswer}</span>
-                          </span>
-                        )}
-                        <span className="text-emerald-700 font-black">
-                          Correct answer: {m.correctAnswer}
-                        </span>
-                      </div>
-
-                      {m.explanation && (
-                        <p className="text-xs text-slate-500 mt-1 italic">
-                          {m.explanation}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      {m.audioText && (
-                        <AudioSpeaker text={m.audioText} size="sm" as="button" />
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => resolveMistakeById(m.id)}
-                        className="btn-tactile px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 border-b-4 border-emerald-700 active:border-b-0 text-white font-black text-xs uppercase tracking-wider shadow-xs cursor-pointer"
-                      >
-                        Fixed (+5 XP)
-                      </button>
-                    </div>
-                  </div>
+                    mistake={m}
+                    onResolve={resolveMistakeById}
+                  />
                 ))}
               </div>
             )}

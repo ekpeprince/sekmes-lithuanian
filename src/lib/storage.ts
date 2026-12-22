@@ -348,19 +348,22 @@ export function recordMistake(mistake: Omit<MistakeItem, 'timestamp'>): UserProg
   const current = getStoredProgress();
   const existing = current.mistakesBank || [];
 
-  // Deduplicate by exercise prompt
-  if (existing.some(m => m.exercisePrompt === mistake.exercisePrompt)) {
-    return current;
-  }
+  // Strip explicit undefined values so Firestore cloud sync never rejects the document
+  const cleanedMistake = Object.fromEntries(
+    Object.entries(mistake).filter(([, value]) => value !== undefined)
+  ) as Omit<MistakeItem, 'timestamp'>;
 
   const newEntry: MistakeItem = {
-    ...mistake,
+    ...cleanedMistake,
     timestamp: Date.now(),
   };
 
+  // Deduplicate by exercise ID and refresh existing entries to the front
+  const remaining = existing.filter((m) => m.id !== mistake.id);
+
   const updated: UserProgress = {
     ...current,
-    mistakesBank: [newEntry, ...existing].slice(0, 50), // keep top 50
+    mistakesBank: [newEntry, ...remaining].slice(0, 50), // keep top 50
   };
 
   saveProgress(updated);

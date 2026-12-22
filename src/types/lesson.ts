@@ -137,6 +137,12 @@ export interface MistakeItem {
   userAnswer?: string;
   explanation?: string;
   audioText?: string;
+  exerciseType?: string;
+  sentenceWithBlank?: string;
+  sentenceTranslationEn?: string;
+  readingContext?: string;
+  options?: string[];
+  strictDiacritics?: boolean;
   timestamp: number;
 }
 

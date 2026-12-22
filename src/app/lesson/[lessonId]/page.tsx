@@ -174,12 +174,19 @@ export default function LessonPage({ params }: LessonPageProps) {
       setMistakesCount(prev => prev + 1);
 
       // Record mistake into user's Mistakes Bank
+      const mistakeOptions =
+        'options' in currentExercise && Array.isArray(currentExercise.options)
+          ? currentExercise.options.filter((opt): opt is string => typeof opt === 'string')
+          : undefined;
+
       addMistake({
         id: `${lesson.id}-${currentExercise.id}`,
         exercisePrompt: currentExercise.prompt,
+        exerciseType: currentExercise.type,
         correctAnswer: getCorrectAnswerString(),
         userAnswer: selectedAnswer || assembledWords.join(' ') || typedDictation || speakingText || undefined,
         explanation: currentExercise.explanation,
+        options: mistakeOptions && mistakeOptions.length > 0 ? mistakeOptions : undefined,
         audioText:
           currentExercise.audioText ||
           ('targetSentence' in currentExercise ? (currentExercise as { targetSentence: string }).targetSentence : undefined) ||
