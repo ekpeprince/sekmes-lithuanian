@@ -192,8 +192,11 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
   const maxPlays = exercise?.type === 'listening' ? exercise.maxAudioPlays ?? 2 : null;
   const canPlayAudio = !isAudioPlaying && (maxPlays === null || audioPlaysUsed < maxPlays);
 
-  const handlePlayAudio = async () => {
-    if (!exercise?.audioTextLt || !canPlayAudio) return;
+  const handlePlayAudio = async (overrideText?: string) => {
+    const textToSpeak = (
+      typeof overrideText === 'string' ? overrideText : exercise?.audioTextLt
+    )?.trim();
+    if (!textToSpeak || !canPlayAudio) return;
     setIsAudioPlaying(true);
     setAudioError(null);
 
@@ -203,7 +206,7 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
 
     try {
       const res = await fetch(
-        `/api/tts?text=${encodeURIComponent(exercise.audioTextLt.trim())}&v=5`,
+        `/api/tts?text=${encodeURIComponent(textToSpeak)}&v=5`,
         {
           method: 'GET',
           signal: controller.signal,
@@ -233,7 +236,9 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
         audio
           .play()
           .then(() => {
-            setAudioPlaysUsed((prev) => prev + 1);
+            if (maxPlays !== null) {
+              setAudioPlaysUsed((prev) => prev + 1);
+            }
           })
           .catch((playErr) => {
             URL.revokeObjectURL(url);
@@ -780,6 +785,20 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                 <p className="text-xs sm:text-sm text-slate-500 mt-1">{exercise.promptEn}</p>
               </div>
 
+              {/* Task-Mode Pill for Reading vs. Listening clarity */}
+              {exercise.type === 'reading' && (
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200/80 text-[11px] font-semibold text-[#059669]">
+                  <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                  <span>Skaitymas • Reading Comprehension</span>
+                </div>
+              )}
+              {exercise.type === 'listening' && (
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200/80 text-[11px] font-semibold text-slate-700">
+                  <Headphones className="w-3.5 h-3.5 text-[#059669] shrink-0" />
+                  <span>Klausymas • NŠA Listening (Max 2 Plays)</span>
+                </div>
+              )}
+
               {/* Audio Player (Vocab audio_match OR NŠA 2-play listening) */}
               {(exercise.type === 'audio_match' || exercise.type === 'listening') &&
                 exercise.audioTextLt && (
@@ -809,7 +828,7 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
 
                     <button
                       type="button"
-                      onClick={handlePlayAudio}
+                      onClick={() => handlePlayAudio()}
                       disabled={!canPlayAudio}
                       className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0"
                     >
@@ -847,26 +866,59 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
 
               {/* NŠA Reading Comprehension Card */}
               {exercise.readingCard && (
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-2">
-                  <div className="border-b border-slate-200/80 pb-2">
-                    <div className="text-xs font-bold uppercase tracking-wider text-slate-900">
-                      {exercise.readingCard.header}
+                <div className="space-y-1.5">
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-2">
+                    <div className="border-b border-slate-200/80 pb-2 flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                          {exercise.readingCard.header}
+                        </div>
+                        {exercise.readingCard.subHeader && (
+                          <div className="text-[11px] font-medium text-slate-500 mt-0.5">
+                            {exercise.readingCard.subHeader}
+                          </div>
+                        )}
+                      </div>
+
+                      {!node.hideHints && (
+                        <button
+                          type="button"
+                          disabled={isAudioPlaying}
+                          onClick={() =>
+                            handlePlayAudio(
+                              [
+                                exercise.readingCard!.header,
+                                ...exercise.readingCard!.bodyLines,
+                              ].join('. ')
+                            )
+                          }
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200/90 text-slate-700 text-xs font-semibold transition-colors duration-150 disabled:opacity-50 cursor-pointer shrink-0"
+                          title="Listen to Lithuanian pronunciation"
+                        >
+                          {isAudioPlaying ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#059669]" />
+                          ) : (
+                            <Volume2 className="w-3.5 h-3.5 text-[#059669]" />
+                          )}
+                          <span>{isAudioPlaying ? 'Playing...' : 'Listen'}</span>
+                        </button>
+                      )}
                     </div>
-                    {exercise.readingCard.subHeader && (
-                      <div className="text-[11px] font-medium text-slate-500 mt-0.5">
-                        {exercise.readingCard.subHeader}
+                    <div className="space-y-1 text-sm text-slate-800 leading-relaxed">
+                      {exercise.readingCard.bodyLines.map((line, i) => (
+                        <p key={i}>{line}</p>
+                      ))}
+                    </div>
+                    {exercise.readingCard.footer && (
+                      <div className="pt-1.5 border-t border-slate-200/60 text-xs font-medium text-slate-500">
+                        {exercise.readingCard.footer}
                       </div>
                     )}
                   </div>
-                  <div className="space-y-1 text-sm text-slate-800 leading-relaxed">
-                    {exercise.readingCard.bodyLines.map((line, i) => (
-                      <p key={i}>{line}</p>
-                    ))}
-                  </div>
-                  {exercise.readingCard.footer && (
-                    <div className="pt-1.5 border-t border-slate-200/60 text-xs font-medium text-slate-500">
-                      {exercise.readingCard.footer}
-                    </div>
+                  {exercise.type === 'reading' && audioError && (
+                    <p role="alert" className="text-xs font-medium text-rose-600 px-1">
+                      {audioError}
+                    </p>
                   )}
                 </div>
               )}

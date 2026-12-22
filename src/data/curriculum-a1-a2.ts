@@ -521,7 +521,7 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
           header: 'VILNIAUS KALBŲ CENTRAS',
           subHeader: 'Registratūra • 1 aukštas',
           bodyLines: [
-            'Vardas: Aistė Kazlauskienė',
+            'Vardas, pavardė: Aistė Kazlauskienė',
             'Pareigos: Lietuvių kalbos mokytoja',
             'Kabinetas: Nr. 14',
           ],
