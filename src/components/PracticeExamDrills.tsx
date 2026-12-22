@@ -538,7 +538,9 @@ export const NsaListeningDrill: React.FC<{ onXpEarned?: (xp: number) => void }> 
   const [score, setScore] = useState(0);
   const [finished, setFinished] = useState(false);
   const [ragTip, setRagTip] = useState<string | null>(null);
+  const [audioError, setAudioError] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const ttsAbortRef = useRef<AbortController | null>(null);
 
   const q = NSA_LISTENING_QUESTIONS[idx];
   const canPlay = playsUsed < MAX_PLAYS_PER_ATTEMPT && !isPlaying;
@@ -546,42 +548,66 @@ export const NsaListeningDrill: React.FC<{ onXpEarned?: (xp: number) => void }> 
   const handlePlayAudio = async () => {
     if (!canPlay) return;
     setIsPlaying(true);
-    setPlaysUsed((prev) => prev + 1);
+    setAudioError(null);
+
+    const controller = new AbortController();
+    ttsAbortRef.current = controller;
+    const timeoutId = setTimeout(() => controller.abort(), 15_000);
 
     try {
-      const res = await fetch('/api/tts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: q.audioTextLt }),
-      });
+      const res = await fetch(
+        `/api/tts?text=${encodeURIComponent(q.audioTextLt.trim())}&v=5`,
+        {
+          method: 'GET',
+          signal: controller.signal,
+        }
+      );
 
-      if (res.ok) {
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        const audio = new Audio(url);
-        audioRef.current = audio;
+      if (!res.ok) {
+        throw new Error(`TTS request failed with HTTP ${res.status}`);
+      }
+
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      audioRef.current = audio;
+
+      await new Promise<void>((resolve, reject) => {
         audio.onended = () => {
           URL.revokeObjectURL(url);
           setIsPlaying(false);
+          resolve();
         };
         audio.onerror = () => {
           URL.revokeObjectURL(url);
           setIsPlaying(false);
+          reject(new Error('Audio playback failed'));
         };
-        await audio.play();
-        return;
+        audio
+          .play()
+          .then(() => {
+            setPlaysUsed((prev) => prev + 1);
+          })
+          .catch((playErr) => {
+            URL.revokeObjectURL(url);
+            setIsPlaying(false);
+            reject(playErr);
+          });
+      });
+    } catch (err) {
+      const isTimeout = err instanceof Error && err.name === 'AbortError';
+      if (ttsAbortRef.current === controller) {
+        setAudioError(
+          isTimeout
+            ? 'Audio timed out. Tap Play to try again.'
+            : 'Could not load audio. Tap Play to try again.'
+        );
       }
-    } catch {
-      // Fallback to browser SpeechSynthesis
-    }
-
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      const utter = new SpeechSynthesisUtterance(q.audioTextLt);
-      utter.lang = 'lt-LT';
-      utter.onend = () => setIsPlaying(false);
-      utter.onerror = () => setIsPlaying(false);
-      window.speechSynthesis.speak(utter);
-    } else {
+    } finally {
+      clearTimeout(timeoutId);
+      if (ttsAbortRef.current === controller) {
+        ttsAbortRef.current = null;
+      }
       setIsPlaying(false);
     }
   };
@@ -619,9 +645,14 @@ export const NsaListeningDrill: React.FC<{ onXpEarned?: (xp: number) => void }> 
   };
 
   const handleNext = () => {
+    if (ttsAbortRef.current) {
+      ttsAbortRef.current.abort();
+      ttsAbortRef.current = null;
+    }
     if (audioRef.current) {
       audioRef.current.pause();
     }
+    setAudioError(null);
     if (idx + 1 < NSA_LISTENING_QUESTIONS.length) {
       setIdx((prev) => prev + 1);
       setPlaysUsed(0);
@@ -636,6 +667,14 @@ export const NsaListeningDrill: React.FC<{ onXpEarned?: (xp: number) => void }> 
   };
 
   const handleRestart = () => {
+    if (ttsAbortRef.current) {
+      ttsAbortRef.current.abort();
+      ttsAbortRef.current = null;
+    }
+    if (audioRef.current) {
+      audioRef.current.pause();
+    }
+    setAudioError(null);
     setIdx(0);
     setPlaysUsed(0);
     setSelected('');
@@ -702,6 +741,12 @@ export const NsaListeningDrill: React.FC<{ onXpEarned?: (xp: number) => void }> 
           )}
         </span>
       </div>
+
+      {audioError && (
+        <p role="alert" className="text-xs font-medium text-rose-600">
+          {audioError}
+        </p>
+      )}
 
       {/* Audio Player Bar */}
       <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-4 flex flex-col sm:flex-row items-center justify-between gap-3">

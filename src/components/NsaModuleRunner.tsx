@@ -202,12 +202,13 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
     const timeoutId = setTimeout(() => controller.abort(), 15_000);
 
     try {
-      const res = await fetch('/api/tts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: exercise.audioTextLt }),
-        signal: controller.signal,
-      });
+      const res = await fetch(
+        `/api/tts?text=${encodeURIComponent(exercise.audioTextLt.trim())}&v=5`,
+        {
+          method: 'GET',
+          signal: controller.signal,
+        }
+      );
 
       if (!res.ok) {
         throw new Error(`TTS request failed with HTTP ${res.status}`);

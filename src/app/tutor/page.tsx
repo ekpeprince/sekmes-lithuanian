@@ -432,8 +432,8 @@ export default function TutorPage() {
   const [historySearchQuery, setHistorySearchQuery] = useState('');
   const [sessionsList, setSessionsList] = useState<TutorSession[]>([]);
 
-  // Auto-speak voice mode
-  const [autoSpeak, setAutoSpeak] = useState(true);
+  // Auto-speak voice mode (off by default to prevent passive /api/tts bursts)
+  const [autoSpeak, setAutoSpeak] = useState(false);
   const [isSlowSpeed, setIsSlowSpeed] = useState(false);
 
   // Long-term tutor memory

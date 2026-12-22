@@ -10,6 +10,23 @@ const TTS_TIMEOUT_MS = 12_000;
 const MAX_TTS_CACHE_ENTRIES = 200;
 const ttsWavCache = new Map<string, Buffer>();
 
+const TTS_RATE_LIMIT_WINDOW_MS = 60_000;
+const TTS_MAX_UNCACHED_PER_WINDOW = 30;
+const ttsIpHistory = new Map<string, number[]>();
+
+function isTtsRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const timestamps = ttsIpHistory.get(ip) || [];
+  const valid = timestamps.filter((t) => now - t < TTS_RATE_LIMIT_WINDOW_MS);
+  if (valid.length >= TTS_MAX_UNCACHED_PER_WINDOW) {
+    ttsIpHistory.set(ip, valid);
+    return true;
+  }
+  valid.push(now);
+  ttsIpHistory.set(ip, valid);
+  return false;
+}
+
 async function synthesizeLithuanianWav(text: string): Promise<Buffer> {
   const cacheKey = text.trim();
   const cached = ttsWavCache.get(cacheKey);
@@ -85,7 +102,7 @@ async function synthesizeLithuanianWav(text: string): Promise<Buffer> {
   }
 }
 
-async function handleTtsRequest(rawText: string) {
+async function handleTtsRequest(rawText: string, request: NextRequest, isGet: boolean) {
   const text = (rawText || '').trim();
   if (!text) {
     return new Response('Missing text parameter', { status: 400 });
@@ -100,14 +117,37 @@ async function handleTtsRequest(rawText: string) {
     return new Response('Missing text parameter', { status: 400 });
   }
 
+  const normalizedSlice = naturalSpeech.slice(0, 300);
+
+  // Rate-limit only uncached requests (in-memory cache hits cost $0)
+  if (!ttsWavCache.has(normalizedSlice)) {
+    const ip =
+      request.headers.get('x-forwarded-for')?.split(',')[0].trim() ||
+      request.headers.get('x-real-ip')?.trim() ||
+      '127.0.0.1';
+    if (isTtsRateLimited(ip)) {
+      return Response.json(
+        { error: 'Too many audio requests. Please wait a moment and try again.' },
+        { status: 429 }
+      );
+    }
+  }
+
   try {
-    const wavBuffer = await synthesizeLithuanianWav(naturalSpeech.slice(0, 300));
+    const wavBuffer = await synthesizeLithuanianWav(normalizedSlice);
+    const headers: Record<string, string> = {
+      'Content-Type': 'audio/wav',
+      'Cache-Control': isGet
+        ? 'public, max-age=86400, s-maxage=2592000, stale-while-revalidate=604800'
+        : 'public, max-age=86400, stale-while-revalidate=604800',
+    };
+    if (isGet) {
+      headers['Vercel-CDN-Cache-Control'] =
+        'public, s-maxage=2592000, stale-while-revalidate=604800';
+    }
     return new Response(new Uint8Array(wavBuffer), {
       status: 200,
-      headers: {
-        'Content-Type': 'audio/wav',
-        'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800',
-      },
+      headers,
     });
   } catch (error) {
     const isTimeout = error instanceof Error && error.name === 'AbortError';
@@ -125,7 +165,7 @@ async function handleTtsRequest(rawText: string) {
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
-  return handleTtsRequest(searchParams.get('text') || '');
+  return handleTtsRequest(searchParams.get('text') || '', request, true);
 }
 
 export async function POST(request: NextRequest) {
@@ -137,5 +177,5 @@ export async function POST(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     text = searchParams.get('text') || '';
   }
-  return handleTtsRequest(text);
+  return handleTtsRequest(text, request, false);
 }

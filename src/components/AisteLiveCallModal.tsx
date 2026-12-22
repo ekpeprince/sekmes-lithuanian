@@ -8,6 +8,10 @@ import {
   normalizeNsaExamScore,
   type NsaExamScorePayload,
 } from '@/lib/aiste-exam-simulator';
+import { useAuth } from '@/contexts/AuthContext';
+
+const MAX_CALL_DURATION_SECONDS = 300; // Hard 5-minute session cap
+const WARNING_THRESHOLD_SECONDS = 270; // Show 30s warning at 4:30
 
 export interface AisteLiveCallModalProps {
   isOpen: boolean;
@@ -134,8 +138,10 @@ export const AisteLiveCallModal: React.FC<AisteLiveCallModalProps> = ({
   onTurnCommitted,
   onExamScoreSubmitted,
 }) => {
+  const { user } = useAuth();
   const [status, setStatus] = useState<CallStatus>('connecting');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
   const [isMuted, setIsMuted] = useState(false);
   const [liveUserCaption, setLiveUserCaption] = useState('');
   const [liveAisteCaption, setLiveAisteCaption] = useState('');
@@ -154,6 +160,9 @@ export const AisteLiveCallModal: React.FC<AisteLiveCallModalProps> = ({
   const pendingAisteTranscriptRef = useRef('');
   const onTurnCommittedRef = useRef(onTurnCommitted);
   const onExamScoreSubmittedRef = useRef(onExamScoreSubmitted);
+  const learnerMemoryRef = useRef(learnerMemory);
+  const completedModuleIdsRef = useRef(completedModuleIds);
+  const userRef = useRef(user);
 
   useEffect(() => {
     onTurnCommittedRef.current = onTurnCommitted;
@@ -162,6 +171,18 @@ export const AisteLiveCallModal: React.FC<AisteLiveCallModalProps> = ({
   useEffect(() => {
     onExamScoreSubmittedRef.current = onExamScoreSubmitted;
   }, [onExamScoreSubmitted]);
+
+  useEffect(() => {
+    learnerMemoryRef.current = learnerMemory;
+  }, [learnerMemory]);
+
+  useEffect(() => {
+    completedModuleIdsRef.current = completedModuleIds;
+  }, [completedModuleIds]);
+
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
 
   const stopAllPlayback = useCallback(() => {
     activeSourcesRef.current.forEach((src) => {
@@ -260,14 +281,40 @@ export const AisteLiveCallModal: React.FC<AisteLiveCallModalProps> = ({
     []
   );
 
-  // Call duration timer
+  const enqueueAudioChunkRef = useRef(enqueueAudioChunk);
+  const flushPendingTurnRef = useRef(flushPendingTurn);
+  const stopAllPlaybackRef = useRef(stopAllPlayback);
+
+  useEffect(() => {
+    enqueueAudioChunkRef.current = enqueueAudioChunk;
+  }, [enqueueAudioChunk]);
+
+  useEffect(() => {
+    flushPendingTurnRef.current = flushPendingTurn;
+  }, [flushPendingTurn]);
+
+  useEffect(() => {
+    stopAllPlaybackRef.current = stopAllPlayback;
+  }, [stopAllPlayback]);
+
+  // Call duration timer + hard 5-minute (300s) auto-disconnect cap
   useEffect(() => {
     if (!isOpen || (status !== 'connected' && status !== 'speaking')) return;
     const interval = setInterval(() => {
-      setElapsedSeconds((s) => s + 1);
+      setElapsedSeconds((s) => {
+        const next = s + 1;
+        if (next >= MAX_CALL_DURATION_SECONDS) {
+          clearInterval(interval);
+          cleanupCall();
+          setStatus('closed');
+          setSessionNotice('5-minute session limit reached. Start a new call anytime to continue.');
+          return MAX_CALL_DURATION_SECONDS;
+        }
+        return next;
+      });
     }, 1000);
     return () => clearInterval(interval);
-  }, [isOpen, status]);
+  }, [isOpen, status, cleanupCall]);
 
   // Main session lifecycle
   useEffect(() => {
@@ -276,6 +323,7 @@ export const AisteLiveCallModal: React.FC<AisteLiveCallModalProps> = ({
     let cancelled = false;
     setStatus('connecting');
     setErrorMessage(null);
+    setSessionNotice(null);
     setIsMuted(false);
     isMutedRef.current = false;
     setLiveUserCaption('');
@@ -286,6 +334,16 @@ export const AisteLiveCallModal: React.FC<AisteLiveCallModalProps> = ({
 
     const startLiveSession = async () => {
       try {
+        const currentUser = userRef.current;
+        if (!currentUser) {
+          setErrorMessage('Please sign in to start a live voice call with Aistė.');
+          setStatus('error');
+          return;
+        }
+
+        const idToken = await currentUser.getIdToken();
+        if (cancelled) return;
+
         // 1. Request microphone stream early so browser gesture activates AudioContext
         const micStream = await navigator.mediaDevices.getUserMedia({
           audio: {
@@ -311,14 +369,17 @@ export const AisteLiveCallModal: React.FC<AisteLiveCallModalProps> = ({
         // 2. Fetch ephemeral token + server-built LiveConnectConfig (with aiste_24k.pcm Base64)
         const res = await fetch('/api/tutor/live', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${idToken}`,
+          },
           body: JSON.stringify({
             action: 'token',
             scenario,
             customTopic,
             customRole,
-            learnerMemory,
-            completedModuleIds,
+            learnerMemory: learnerMemoryRef.current,
+            completedModuleIds: completedModuleIdsRef.current,
           }),
         });
 
@@ -401,14 +462,14 @@ export const AisteLiveCallModal: React.FC<AisteLiveCallModalProps> = ({
               if (!content) return;
 
               if (content.interrupted) {
-                stopAllPlayback();
+                stopAllPlaybackRef.current();
                 setStatus('connected');
               }
 
               if (content.modelTurn?.parts) {
                 for (const part of content.modelTurn.parts) {
                   if (part.inlineData?.data) {
-                    enqueueAudioChunk(part.inlineData.data);
+                    enqueueAudioChunkRef.current(part.inlineData.data);
                   }
                 }
               }
@@ -424,7 +485,7 @@ export const AisteLiveCallModal: React.FC<AisteLiveCallModalProps> = ({
               }
 
               if (content.turnComplete) {
-                flushPendingTurn();
+                flushPendingTurnRef.current();
               }
             },
             onerror: (ev: ErrorEvent) => {
@@ -505,17 +566,7 @@ export const AisteLiveCallModal: React.FC<AisteLiveCallModalProps> = ({
       cancelled = true;
       cleanupCall();
     };
-  }, [
-    isOpen,
-    scenario,
-    customTopic,
-    customRole,
-    learnerMemory,
-    cleanupCall,
-    enqueueAudioChunk,
-    flushPendingTurn,
-    stopAllPlayback,
-  ]);
+  }, [isOpen, scenario, customTopic, customRole, cleanupCall]);
 
   const handleToggleMute = () => {
     const nextMuted = !isMuted;
@@ -658,8 +709,15 @@ export const AisteLiveCallModal: React.FC<AisteLiveCallModalProps> = ({
         <div className="w-full min-h-[100px] max-h-[140px] overflow-y-auto mt-6 mb-7 px-1 flex flex-col justify-center space-y-2.5 text-sm leading-relaxed text-center">
           {errorMessage ? (
             <p className="text-red-400 text-xs">{errorMessage}</p>
+          ) : sessionNotice ? (
+            <p className="text-amber-300 text-xs font-medium">{sessionNotice}</p>
           ) : (
             <>
+              {isLive && elapsedSeconds >= WARNING_THRESHOLD_SECONDS && (
+                <p className="text-amber-300/90 text-[11px] font-medium tabular-nums">
+                  {Math.max(0, MAX_CALL_DURATION_SECONDS - elapsedSeconds)}s remaining in this 5-minute session
+                </p>
+              )}
               {liveUserCaption && (
                 <p className="text-zinc-400">{liveUserCaption}</p>
               )}

@@ -128,27 +128,46 @@ export async function downloadOfflineAudioPack(
   const phrases = getAllCurriculumPhrases();
   const cache = await caches.open(AUDIO_CACHE_NAME);
   let loaded = 0;
+  let consecutiveFailures = 0;
 
   for (const phrase of phrases) {
+    let fetchedFromNetwork = false;
     try {
-      const audioUrl = `/api/tts?text=${encodeURIComponent(phrase)}&v=4`;
+      const audioUrl = `/api/tts?text=${encodeURIComponent(phrase.trim())}&v=5`;
       const request = new Request(audioUrl, { method: 'GET' });
 
       // Check if already in cache
       const cached = await cache.match(request);
       if (!cached) {
+        fetchedFromNetwork = true;
         const response = await fetch(request);
         if (response.ok && response.status === 200) {
           await cache.put(request, response.clone());
+          consecutiveFailures = 0;
+        } else {
+          consecutiveFailures += 1;
+          if (consecutiveFailures >= 2) {
+            console.warn('Aborting offline audio pack download after 2 consecutive failures.');
+            return { success: false, count: loaded };
+          }
         }
       }
     } catch (err) {
       console.warn(`Failed to pre-cache offline audio for: "${phrase}"`, err);
+      consecutiveFailures += 1;
+      if (consecutiveFailures >= 2) {
+        return { success: false, count: loaded };
+      }
     }
 
     loaded++;
     if (onProgress) {
       onProgress(loaded, phrases.length, phrase);
+    }
+
+    // Pace uncached network fetches by 250ms so one click never bursts the API
+    if (fetchedFromNetwork) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
     }
   }
 

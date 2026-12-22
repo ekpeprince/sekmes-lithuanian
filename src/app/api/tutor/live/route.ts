@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { LiveServerMessage } from '@google/genai';
+import { FieldValue } from 'firebase-admin/firestore';
 import {
   AISTE_LANGUAGE_CODE,
   AISTE_VOICE_MIME_TYPE,
@@ -14,8 +15,11 @@ import {
   SUBMIT_NSA_EXAM_SCORE_TOOL,
   type NsaExamLevel,
 } from '@/lib/aiste-exam-simulator';
+import { verifyRequestUser } from '@/lib/verifyAuth';
+import { getAdminFirestore } from '@/lib/firebaseAdmin';
 
 export const runtime = 'nodejs';
+export const maxDuration = 30;
 
 interface LiveTutorRequest {
   action?: 'token' | 'turn';
@@ -31,7 +35,8 @@ interface LiveTutorRequest {
 }
 
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
-const MAX_REQUESTS_PER_WINDOW = 20;
+const MAX_REQUESTS_PER_WINDOW = 5;
+const DAILY_LIVE_SESSION_LIMIT = 15;
 const ipRequestHistory = new Map<string, number[]>();
 
 function isRateLimited(ip: string): boolean {
@@ -79,6 +84,63 @@ export async function POST(req: NextRequest) {
       { error: 'Too many live voice requests. Please wait a minute.' },
       { status: 429 }
     );
+  }
+
+  // Require a valid Firebase ID token when Firebase Admin Auth is configured
+  const authResult = await verifyRequestUser(req);
+  if (authResult.configured && !authResult.uid) {
+    return NextResponse.json(
+      { error: 'Please sign in to start a live voice session with Aistė.' },
+      { status: 401 }
+    );
+  }
+
+  // Enforce daily per-user cap (15 live sessions per UTC day) when Firestore Admin is available
+  if (authResult.uid) {
+    const adminDb = getAdminFirestore();
+    if (adminDb) {
+      try {
+        const utcDate = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+        const counterRef = adminDb
+          .collection('usage_limits')
+          .doc(`${authResult.uid}_live_${utcDate}`);
+
+        const allowed = await adminDb.runTransaction(async (tx) => {
+          const snap = await tx.get(counterRef);
+          const currentCount = snap.exists ? Number(snap.data()?.count || 0) : 0;
+          if (currentCount >= DAILY_LIVE_SESSION_LIMIT) {
+            return false;
+          }
+          tx.set(
+            counterRef,
+            {
+              uid: authResult.uid,
+              date: utcDate,
+              count: currentCount + 1,
+              updatedAt: FieldValue.serverTimestamp(),
+            },
+            { merge: true }
+          );
+          return true;
+        });
+
+        if (!allowed) {
+          return NextResponse.json(
+            {
+              error:
+                'You have reached your daily limit of 15 live voice sessions. Please try again tomorrow.',
+            },
+            { status: 429 }
+          );
+        }
+      } catch (capErr) {
+        // Fail open on transient Firestore errors so learners are not blocked
+        console.warn(
+          '[LIVE_DAILY_CAP_NOTICE]:',
+          capErr instanceof Error ? capErr.message : String(capErr)
+        );
+      }
+    }
   }
 
   try {
