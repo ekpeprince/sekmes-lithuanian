@@ -36,6 +36,7 @@ export interface NsaExercise {
   audioTextLt?: string; // Used for audio_match and listening (max 2 plays in listening)
   maxAudioPlays?: number; // 2 for official NŠA listening tasks
   sentenceWithBlank?: string;
+  sentenceTranslationEn?: string;
   wordBank?: string[]; // Used for sentence_builder
   readingCard?: NsaReadingCard;
   writingPrompt?: NsaWritingPrompt;
@@ -171,6 +172,7 @@ interface UnitBlueprint {
   vocabPairs: Array<{ lt: string; en: string; hint?: string }>;
   grammarDrills: Array<{
     sentence: string;
+    sentenceEn?: string;
     options: string[];
     correct: string;
     topic: string;
@@ -282,6 +284,7 @@ function buildUnitFromBlueprint(bp: UnitBlueprint): NsaModule {
       promptLt: 'Įrašykite gramatiškai teisingą formą.',
       promptEn: 'Choose the grammatically accurate standard Lithuanian form.',
       sentenceWithBlank: g.sentence,
+      sentenceTranslationEn: g.sentenceEn,
       options: g.options,
       correctAnswer: g.correct,
       grammarTopic: g.topic,
@@ -471,6 +474,7 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
     grammarDrills: [
       {
         sentence: 'Laba diena! Aš ___ iš Lietuvos, o jūs?',
+        sentenceEn: 'Good afternoon! I am from Lithuania, and you?',
         options: ['esu', 'esi', 'yra', 'esame'],
         correct: 'esu',
         topic: 'Veiksmažodis būti (aš esu)',
@@ -478,6 +482,7 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
       },
       {
         sentence: 'Kur ___ jūsų pasas ir registracijos numeris?',
+        sentenceEn: 'Where are your passport and registration number?',
         options: ['yra', 'esu', 'esi', 'esate'],
         correct: 'yra',
         topic: 'Veiksmažodis būti (3 asmuo yra)',
@@ -485,6 +490,7 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
       },
       {
         sentence: 'Sveiki! Ar jūs ___ lietuvių kalbos mokytoja?',
+        sentenceEn: 'Hello! Are you a Lithuanian language teacher?',
         options: ['esate', 'esi', 'esame', 'esu'],
         correct: 'esate',
         topic: 'Mandagumo forma (jūs esate)',
@@ -492,6 +498,7 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
       },
       {
         sentence: 'Mes ___ studentai Vilniaus universitete.',
+        sentenceEn: 'We are students at Vilnius University.',
         options: ['esame', 'esate', 'esu', 'yra'],
         correct: 'esame',
         topic: 'Veiksmažodis būti (mes esame)',
@@ -612,6 +619,7 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
     grammarDrills: [
       {
         sentence: 'Sekmadieniais aš ___ biure, nes ilsėjuosi namuose.',
+        sentenceEn: 'On Sundays I do not work at the office, because I rest at home.',
         options: ['nedirbu', 'ne dirbu', 'nedirba', 'nedirbame'],
         correct: 'nedirbu',
         topic: 'Neiginys ne- su veiksmažodžiais',
@@ -619,6 +627,7 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
       },
       {
         sentence: 'Kiekvieną rytą mes ___ kavą septintą valandą.',
+        sentenceEn: 'Every morning we drink coffee at seven o’clock.',
         options: ['geriame', 'geriu', 'geria', 'geriate'],
         correct: 'geriame',
         topic: 'Esamasis laikas (mes -iame)',
@@ -626,6 +635,7 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
       },
       {
         sentence: 'Kiek ___ šis autobuso bilietas?',
+        sentenceEn: 'How much does this bus ticket cost?',
         options: ['kainuoja', 'kainuoju', 'kainuojame', 'kainuoti'],
         correct: 'kainuoja',
         topic: 'Esamasis laikas (3 asmuo kainuoja)',
@@ -633,6 +643,7 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
       },
       {
         sentence: 'Vakare mano draugas ___ lietuvišką knygą.',
+        sentenceEn: 'In the evening my friend reads a Lithuanian book.',
         options: ['skaito', 'skaitau', 'skaitai', 'skaitome'],
         correct: 'skaito',
         topic: '3 asmenuotė (-o: skaito)',
@@ -749,6 +760,7 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
     grammarDrills: [
       {
         sentence: 'Aš turiu seserį, bet neturiu ___.',
+        sentenceEn: 'I have a sister, but I do not have a brother.',
         options: ['brolio', 'brolis', 'brolį', 'broliui'],
         correct: 'brolio',
         topic: 'Kilmininkas po neiginio (neturiu + ko?)',
@@ -756,6 +768,7 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
       },
       {
         sentence: 'Mes gyvename ___ jau trejus metus.',
+        sentenceEn: 'We have been living in Vilnius for three years already.',
         options: ['Vilniuje', 'Vilniaus', 'Vilnių', 'Vilnius'],
         correct: 'Vilniuje',
         topic: 'Vietininkas (Vilnius -> Vilniuje)',
@@ -763,6 +776,7 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
       },
       {
         sentence: 'Šiame bute nėra ___, bet yra didelis balkonas.',
+        sentenceEn: 'There is no elevator in this apartment, but there is a large balcony.',
         options: ['lifto', 'liftas', 'liftą', 'lifte'],
         correct: 'lifto',
         topic: 'Kilmininkas po „nėra“',
@@ -770,6 +784,7 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
       },
       {
         sentence: 'Mūsų naujas butas yra ramioje ___.',
+        sentenceEn: 'Our new apartment is on a quiet street.',
         options: ['gatvėje', 'gatvė', 'gatvės', 'gatvę'],
         correct: 'gatvėje',
         topic: 'Vietininkas (-ė -> -ėje)',
@@ -885,6 +900,7 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
     grammarDrills: [
       {
         sentence: 'Laba diena, norėčiau ___ su citrina, prašau.',
+        sentenceEn: 'Good afternoon, I would like some tea with lemon, please.',
         options: ['arbatos', 'arbata', 'arbatą', 'arbatai'],
         correct: 'arbatos',
         topic: 'Dalinis Kilmininkas po „norėčiau“',
@@ -892,6 +908,7 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
       },
       {
         sentence: 'Parduotuvėje aš perku juodą ___.',
+        sentenceEn: 'At the shop I am buying dark bread.',
         options: ['duoną', 'duona', 'duonos', 'duonoje'],
         correct: 'duoną',
         topic: 'Galininkas (ką? -a -> -ą)',
@@ -899,6 +916,7 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
       },
       {
         sentence: 'Aš geriu kavą be ___.',
+        sentenceEn: 'I drink coffee without sugar.',
         options: ['cukraus', 'cukrus', 'cukrų', 'cukruje'],
         correct: 'cukraus',
         topic: 'Prielinksnis „be“ + Kilmininkas',
@@ -906,6 +924,7 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
       },
       {
         sentence: 'Ar galima atsiskaityti ___?',
+        sentenceEn: 'Can I pay by card?',
         options: ['kortele', 'kortelė', 'kortelės', 'kortelę'],
         correct: 'kortele',
         topic: 'Įnagininkas (kuo? kortelė -> kortele)',
@@ -1022,6 +1041,7 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
     grammarDrills: [
       {
         sentence: 'Į darbą aš dažniausiai važiuoju ___.',
+        sentenceEn: 'I usually go to work by bus.',
         options: ['autobusu', 'autobusas', 'autobusą', 'autobuse'],
         correct: 'autobusu',
         topic: 'Įnagininkas (transporto priemonės)',
@@ -1029,6 +1049,7 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
       },
       {
         sentence: 'Rytoj ryte mes važiuojame į ___ aplankyti draugų.',
+        sentenceEn: 'Tomorrow morning we are traveling to Kaunas to visit friends.',
         options: ['Kauną', 'Kaunas', 'Kaune', 'Kauno'],
         correct: 'Kauną',
         topic: 'Prielinksnis „į“ + Galininkas',
@@ -1036,6 +1057,7 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
       },
       {
         sentence: 'Autobusas išvyksta iš ___ dešimtą valandą.',
+        sentenceEn: 'The bus departs from the station at ten o’clock.',
         options: ['stoties', 'stotis', 'stotį', 'stotyje'],
         correct: 'stoties',
         topic: 'Prielinksnis „iš“ + Kilmininkas',
@@ -1043,6 +1065,7 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
       },
       {
         sentence: 'Susitikime prie ___ penktą valandą.',
+        sentenceEn: 'Let’s meet by the park at five o’clock.',
         options: ['parko', 'parkas', 'parką', 'parke'],
         correct: 'parko',
         topic: 'Prielinksnis „prie“ + Kilmininkas',
@@ -1161,6 +1184,7 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
     grammarDrills: [
       {
         sentence: '___ labai patinka važiuoti dviračiu parke.',
+        sentenceEn: 'I really like riding a bicycle in the park.',
         options: ['Man', 'Aš', 'Mane', 'Manimi'],
         correct: 'Man',
         topic: 'Naudininkas su „patinka“',
@@ -1168,6 +1192,7 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
       },
       {
         sentence: 'Laisvalaikiu aš mėgstu skaityti įdomias ___.',
+        sentenceEn: 'In my free time I like reading interesting books.',
         options: ['knygas', 'knygos', 'knygų', 'knygose'],
         correct: 'knygas',
         topic: 'Daugiskaitos Galininkas (knygas)',
@@ -1175,6 +1200,7 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
       },
       {
         sentence: 'Šiandien negaliu susitikti, nes ___ baigti darbą.',
+        sentenceEn: 'I cannot meet today because I have to finish work.',
         options: ['turiu', 'turi', 'turime', 'turėti'],
         correct: 'turiu',
         topic: 'Modalinis veiksmažodis „turėti“ + bendratis',
@@ -1182,6 +1208,7 @@ const UNIT_BLUEPRINTS: UnitBlueprint[] = [
       },
       {
         sentence: 'Sekmadienį mes važiuojame ___ prie ežero.',
+        sentenceEn: 'On Sunday we are driving to the lake by car.',
         options: ['automobiliu', 'automobilis', 'automobilį', 'automobilyje'],
         correct: 'automobiliu',
         topic: 'Įnagininkas (transportas)',

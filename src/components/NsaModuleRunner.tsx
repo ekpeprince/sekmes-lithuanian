@@ -945,8 +945,18 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
 
               {/* Sentence with blank */}
               {exercise.sentenceWithBlank && (
-                <div className="rounded-2xl bg-slate-50 border border-slate-200/80 px-4 py-3.5 text-sm sm:text-base font-semibold text-slate-900">
-                  {exercise.sentenceWithBlank}
+                <div className="rounded-2xl bg-slate-50 border border-slate-200/80 px-4 py-3.5 space-y-2">
+                  <div className="text-sm sm:text-base font-semibold text-slate-900">
+                    {exercise.sentenceWithBlank}
+                  </div>
+                  {exercise.sentenceTranslationEn && !node.hideHints && (
+                    <div className="pt-2 border-t border-slate-200/70 text-xs sm:text-sm font-medium text-slate-600 leading-relaxed">
+                      <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-700 mr-1.5 align-middle">
+                        EN
+                      </span>
+                      <span className="align-middle">{exercise.sentenceTranslationEn}</span>
+                    </div>
+                  )}
                 </div>
               )}
 
