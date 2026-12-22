@@ -27,6 +27,20 @@ const CATEGORIES = [
   { id: 'time', label: 'Laikas • Time Expressions', icon: '⏰' },
 ] as const;
 
+function deterministicShuffle<T>(items: readonly T[], seedStr: string): T[] {
+  const arr = [...items];
+  let seed = 0;
+  for (let i = 0; i < seedStr.length; i += 1) {
+    seed = (seed * 31 + seedStr.charCodeAt(i)) >>> 0;
+  }
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const j = seed % (i + 1);
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
 export const GrammarExerciseRunner: React.FC<GrammarExerciseRunnerProps> = ({
   initialCategory = 'all',
 }) => {
@@ -38,6 +52,7 @@ export const GrammarExerciseRunner: React.FC<GrammarExerciseRunnerProps> = ({
   const [correctCount, setCorrectCount] = useState(0);
   const [totalAnswered, setTotalAnswered] = useState(0);
   const [shuffleOrder, setShuffleOrder] = useState<number[] | null>(null);
+  const [roundSeed, setRoundSeed] = useState(0);
 
   // Filter exercises by category
   const baseExercises = useMemo(() => {
@@ -53,6 +68,14 @@ export const GrammarExerciseRunner: React.FC<GrammarExerciseRunnerProps> = ({
   // Clamp current index
   const safeIndex = Math.min(currentIndex, Math.max(0, filteredExercises.length - 1));
   const currentExercise = filteredExercises[safeIndex];
+
+  const shuffledOptions = useMemo(() => {
+    if (!currentExercise) return [];
+    return deterministicShuffle(
+      currentExercise.options,
+      `${currentExercise.id}-${roundSeed}`
+    );
+  }, [currentExercise, roundSeed]);
 
   const isCorrect = isChecked && selectedOption === currentExercise?.correctAnswer;
 
@@ -86,7 +109,22 @@ export const GrammarExerciseRunner: React.FC<GrammarExerciseRunnerProps> = ({
     if (currentIndex + 1 < filteredExercises.length) {
       setCurrentIndex((prev) => prev + 1);
     } else {
-      setCurrentIndex(0); // Loop back or cycle
+      const lastId = currentExercise?.id;
+      const indices = Array.from({ length: baseExercises.length }, (_, i) => i);
+      for (let i = indices.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [indices[i], indices[j]] = [indices[j], indices[i]];
+      }
+      if (
+        baseExercises.length > 1 &&
+        lastId &&
+        baseExercises[indices[0]]?.id === lastId
+      ) {
+        [indices[0], indices[1]] = [indices[1], indices[0]];
+      }
+      setShuffleOrder(indices);
+      setRoundSeed((prev) => prev + 1);
+      setCurrentIndex(0);
     }
   };
 
@@ -107,6 +145,7 @@ export const GrammarExerciseRunner: React.FC<GrammarExerciseRunnerProps> = ({
       [indices[i], indices[j]] = [indices[j], indices[i]];
     }
     setShuffleOrder(indices);
+    setRoundSeed((prev) => prev + 1);
     setCurrentIndex(0);
     setSelectedOption(null);
     setIsChecked(false);
@@ -182,7 +221,13 @@ export const GrammarExerciseRunner: React.FC<GrammarExerciseRunnerProps> = ({
             </span>
           </div>
 
-          <AudioSpeaker text={currentExercise.audioText} size="md" as="button" />
+          {isChecked ? (
+            <AudioSpeaker text={currentExercise.audioText} size="md" as="button" />
+          ) : (
+            <span className="text-[11px] font-semibold text-slate-400">
+              Audio unlocks after check
+            </span>
+          )}
         </div>
 
         {/* Prompt Instruction */}
@@ -227,7 +272,7 @@ export const GrammarExerciseRunner: React.FC<GrammarExerciseRunnerProps> = ({
 
         {/* Options Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          {currentExercise.options.map((option, idx) => {
+          {shuffledOptions.map((option) => {
             const isSelected = selectedOption === option;
             const isOptionCorrect = option === currentExercise.correctAnswer;
 
@@ -251,7 +296,7 @@ export const GrammarExerciseRunner: React.FC<GrammarExerciseRunnerProps> = ({
 
             return (
               <button
-                key={idx}
+                key={`${currentExercise.id}-${option}`}
                 type="button"
                 disabled={isChecked}
                 onClick={() => handleSelectOption(option)}
