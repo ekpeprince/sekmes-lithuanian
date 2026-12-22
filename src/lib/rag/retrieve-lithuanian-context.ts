@@ -98,61 +98,80 @@ export async function retrieveLithuanianContext(
   const adminDb = getAdminFirestore();
 
   if (apiKey && adminDb) {
+    let ragTimer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const ai = new GoogleGenAI({ apiKey });
-      const embedRes = await ai.models.embedContent({
-        model: RAG_EMBEDDING_MODEL,
-        contents: params.query,
-        config: {
-          outputDimensionality: RAG_EMBEDDING_DIMENSIONS,
-        },
+      const vectorLookup = (async (): Promise<RetrieveLithuanianContextResult | null> => {
+        const ai = new GoogleGenAI({ apiKey });
+        const embedRes = await ai.models.embedContent({
+          model: RAG_EMBEDDING_MODEL,
+          contents: params.query,
+          config: {
+            outputDimensionality: RAG_EMBEDDING_DIMENSIONS,
+          },
+        });
+
+        const queryVector = embedRes.embeddings?.[0]?.values;
+        if (queryVector && queryVector.length === RAG_EMBEDDING_DIMENSIONS) {
+          let baseQuery: Query<DocumentData> = adminDb.collection(RAG_COLLECTION_NAME);
+          if (params.cefr) {
+            baseQuery = baseQuery.where('cefr', '==', params.cefr);
+          }
+          if (params.category) {
+            baseQuery = baseQuery.where('category', '==', params.category);
+          }
+
+          const vectorQuery = baseQuery.findNearest(
+            'embedding',
+            FieldValue.vector(queryVector),
+            {
+              limit: topK,
+              distanceMeasure: 'COSINE',
+            }
+          );
+
+          const snap = await vectorQuery.get();
+          if (!snap.empty) {
+            const chunks: RetrievedRagChunk[] = snap.docs.map((docSnap) => {
+              const d = docSnap.data();
+              return {
+                id: (d.id as string) || docSnap.id,
+                cefr: (d.cefr as RagCefrLevel) || 'A1',
+                moduleId: (d.moduleId as string) || 'mod-01',
+                category: (d.category as string) || 'grammar',
+                title: (d.title as string) || docSnap.id,
+                content: (d.content as string) || '',
+              };
+            });
+
+            return {
+              chunks,
+              formattedContext: formatContextBlocks(chunks),
+              source: 'firestore_vector',
+            };
+          }
+        }
+        return null;
+      })();
+
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        ragTimer = setTimeout(() => {
+          reject(new Error('RAG vector retrieval timed out after 2500ms'));
+        }, 2500);
       });
 
-      const queryVector = embedRes.embeddings?.[0]?.values;
-      if (queryVector && queryVector.length === RAG_EMBEDDING_DIMENSIONS) {
-        let baseQuery: Query<DocumentData> = adminDb.collection(RAG_COLLECTION_NAME);
-        if (params.cefr) {
-          baseQuery = baseQuery.where('cefr', '==', params.cefr);
-        }
-        if (params.category) {
-          baseQuery = baseQuery.where('category', '==', params.category);
-        }
-
-        const vectorQuery = baseQuery.findNearest(
-          'embedding',
-          FieldValue.vector(queryVector),
-          {
-            limit: topK,
-            distanceMeasure: 'COSINE',
-          }
-        );
-
-        const snap = await vectorQuery.get();
-        if (!snap.empty) {
-          const chunks: RetrievedRagChunk[] = snap.docs.map((docSnap) => {
-            const d = docSnap.data();
-            return {
-              id: (d.id as string) || docSnap.id,
-              cefr: (d.cefr as RagCefrLevel) || 'A1',
-              moduleId: (d.moduleId as string) || 'mod-01',
-              category: (d.category as string) || 'grammar',
-              title: (d.title as string) || docSnap.id,
-              content: (d.content as string) || '',
-            };
-          });
-
-          return {
-            chunks,
-            formattedContext: formatContextBlocks(chunks),
-            source: 'firestore_vector',
-          };
-        }
+      const vectorResult = await Promise.race([vectorLookup, timeoutPromise]);
+      if (vectorResult) {
+        return vectorResult;
       }
     } catch (err) {
       console.warn(
         '[RAG_VECTOR_RETRIEVE_NOTICE] Falling back to curated corpus:',
         (err as Error)?.message || err
       );
+    } finally {
+      if (ragTimer !== undefined) {
+        clearTimeout(ragTimer);
+      }
     }
   }
 

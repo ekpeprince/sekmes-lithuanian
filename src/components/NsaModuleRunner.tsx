@@ -369,6 +369,10 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
     setWritingError(null);
     setWritingGrade(null);
 
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 25_000);
+    let graded: WritingGradeResult | null = null;
+
     try {
       const res = await fetch('/api/tutor/grade-writing', {
         method: 'POST',
@@ -382,38 +386,71 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
           maxWords: exercise.writingPrompt.maxWords,
           submission: writingText,
         }),
+        signal: controller.signal,
       });
-      const data = await res.json();
+
+      const rawText = await res.text();
+      let data: { error?: string } & Partial<WritingGradeResult> = {};
+      if (rawText) {
+        try {
+          data = JSON.parse(rawText);
+        } catch {
+          // Non-JSON response body
+        }
+      }
+
       if (!res.ok) {
-        setWritingError(data.error || 'Could not grade your response.');
+        setWritingError(
+          data?.error || `Grading failed (HTTP ${res.status}). Please try again.`
+        );
         return;
       }
 
-      const graded = data as WritingGradeResult;
+      if (typeof data.overallScore !== 'number') {
+        setWritingError('Received an invalid grading response. Please try again.');
+        return;
+      }
+
+      graded = data as WritingGradeResult;
       setWritingGrade(graded);
       setSubmitted(true);
       setIsCorrect(graded.passed);
       setFinalScoreOverride(graded.overallScore);
-      if (graded.passed) {
-        setCorrectCount(1);
-        sounds.playSuccess();
-      } else {
-        sounds.playError();
-        if (graded.correctedLithuanian) {
-          addMistake({
-            id: `${module.id}_${node.id}_${exercise.id}`,
-            exercisePrompt: `${exercise.writingPrompt.title}: ${exercise.writingPrompt.instructions}`,
-            correctAnswer: graded.correctedLithuanian,
-            userAnswer: writingText.trim(),
-            explanation: graded.examinerNote || exercise.explanation,
-            audioText: graded.correctedLithuanian,
-          });
-        }
-      }
-    } catch {
-      setWritingError('Network error while grading. Please try again.');
+    } catch (err) {
+      console.error('[GRADE_WRITING_CLIENT_ERROR]:', err);
+      const isTimeout = err instanceof Error && err.name === 'AbortError';
+      setWritingError(
+        isTimeout
+          ? 'Grading timed out. Please try again.'
+          : 'Network error while grading. Please try again.'
+      );
+      return;
     } finally {
+      clearTimeout(timeoutId);
       setIsGradingWriting(false);
+    }
+
+    if (graded) {
+      try {
+        if (graded.passed) {
+          setCorrectCount(1);
+          sounds.playSuccess();
+        } else {
+          sounds.playError();
+          if (graded.correctedLithuanian) {
+            addMistake({
+              id: `${module.id}_${node.id}_${exercise.id}`,
+              exercisePrompt: `${exercise.writingPrompt.title}: ${exercise.writingPrompt.instructions}`,
+              correctAnswer: graded.correctedLithuanian,
+              userAnswer: writingText.trim(),
+              explanation: graded.examinerNote || exercise.explanation,
+              audioText: graded.correctedLithuanian,
+            });
+          }
+        }
+      } catch (sideEffectErr) {
+        console.warn('[GRADE_WRITING_SIDE_EFFECT_NOTICE]:', sideEffectErr);
+      }
     }
   };
 

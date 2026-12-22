@@ -136,6 +136,10 @@ export const NsaWritingMock: React.FC<{ onXpEarned?: (xp: number) => void }> = (
     setErrorMsg(null);
     setGradeResult(null);
 
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 25_000);
+    let graded: WritingGradeResult | null = null;
+
     try {
       const res = await fetch('/api/tutor/grade-writing', {
         method: 'POST',
@@ -149,23 +153,58 @@ export const NsaWritingMock: React.FC<{ onXpEarned?: (xp: number) => void }> = (
           maxWords: activePrompt.maxWords,
           submission: text,
         }),
+        signal: controller.signal,
       });
-      const data = await res.json();
+
+      const rawText = await res.text();
+      let data: { error?: string } & Partial<WritingGradeResult> = {};
+      if (rawText) {
+        try {
+          data = JSON.parse(rawText);
+        } catch {
+          // Non-JSON response body
+        }
+      }
+
       if (!res.ok) {
-        setErrorMsg(data.error || 'Could not grade submission.');
+        setErrorMsg(
+          data?.error || `Grading failed (HTTP ${res.status}). Please try again.`
+        );
         return;
       }
-      setGradeResult(data as WritingGradeResult);
-      if (data.passed) {
-        sounds.playSuccess();
-        onXpEarned?.(30);
-      } else {
-        onXpEarned?.(10);
+
+      if (typeof data.overallScore !== 'number') {
+        setErrorMsg('Received an invalid grading response. Please try again.');
+        return;
       }
-    } catch {
-      setErrorMsg('Network error while grading. Please try again.');
+
+      graded = data as WritingGradeResult;
+      setGradeResult(graded);
+    } catch (err) {
+      console.error('[GRADE_WRITING_CLIENT_ERROR]:', err);
+      const isTimeout = err instanceof Error && err.name === 'AbortError';
+      setErrorMsg(
+        isTimeout
+          ? 'Grading timed out. Please try again.'
+          : 'Network error while grading. Please try again.'
+      );
+      return;
     } finally {
+      clearTimeout(timeoutId);
       setIsGrading(false);
+    }
+
+    if (graded) {
+      try {
+        if (graded.passed) {
+          sounds.playSuccess();
+          onXpEarned?.(30);
+        } else {
+          onXpEarned?.(10);
+        }
+      } catch (sideEffectErr) {
+        console.warn('[GRADE_WRITING_SIDE_EFFECT_NOTICE]:', sideEffectErr);
+      }
     }
   };
 
