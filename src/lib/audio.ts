@@ -177,7 +177,7 @@ class SoundManager {
     return this.voiceGender;
   }
 
-  // Pronounce Lithuanian text exclusively using Aistė's Gemini 3.8 Live replicated voice
+  // Pronounce Lithuanian text exclusively using Aistė's Gemini 3.8 Flash Lite TTS (/api/tts)
   public speak(
     text: string,
     optionsOrOnEnd?: { slow?: boolean; onEnd?: () => void } | (() => void)
@@ -208,7 +208,9 @@ class SoundManager {
     try {
       const isSlow = typeof optionsOrOnEnd === 'object' && Boolean(optionsOrOnEnd?.slow);
       const audio = new Audio(`/api/tts?text=${encodeURIComponent(cleanText)}&v=5`);
-      audio.playbackRate = isSlow ? 0.75 : 1.0;
+      audio.preservesPitch = true;
+      (audio as HTMLAudioElement & { webkitPreservesPitch?: boolean }).webkitPreservesPitch = true;
+      audio.playbackRate = isSlow ? 0.8 : 1.1;
       this.currentAudio = audio;
 
       audio.onended = () => {

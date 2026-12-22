@@ -121,8 +121,15 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
   const [audioPlaysUsed, setAudioPlaysUsed] = useState(0);
   const [isAudioPlaying, setIsAudioPlaying] = useState(false);
   const [audioError, setAudioError] = useState<string | null>(null);
+  const [audioSpeed, setAudioSpeed] = useState<'slow' | 'normal' | 'fast'>('normal');
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const ttsAbortRef = useRef<AbortController | null>(null);
+
+  const AUDIO_SPEED_RATES: Record<'slow' | 'normal' | 'fast', number> = {
+    slow: 0.85,
+    normal: 1.1,
+    fast: 1.25,
+  };
 
   // RAG Grammar Tip state
   const [ragExplanation, setRagExplanation] = useState<string | null>(null);
@@ -220,6 +227,13 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
+      audio.preservesPitch = true;
+      (audio as HTMLAudioElement & { webkitPreservesPitch?: boolean }).webkitPreservesPitch = true;
+      const effectiveRate =
+        node.hideHints && exercise?.type === 'listening'
+          ? AUDIO_SPEED_RATES.normal
+          : AUDIO_SPEED_RATES[audioSpeed];
+      audio.playbackRate = effectiveRate;
       audioRef.current = audio;
 
       await new Promise<void>((resolve, reject) => {
@@ -822,59 +836,105 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
               {/* Audio Player (Vocab audio_match OR NŠA 2-play listening) */}
               {(exercise.type === 'audio_match' || exercise.type === 'listening') &&
                 exercise.audioTextLt && (
-                  <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                        <Headphones className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="text-sm font-bold text-slate-900">
-                          {exercise.type === 'listening'
-                            ? 'NŠA Listening Audio'
-                            : 'Listen & Recognize'}
+                  <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-4 space-y-3">
+                    <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 w-full sm:w-auto">
+                        <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                          <Headphones className="w-5 h-5" />
                         </div>
-                        <div className="text-xs text-slate-500 tabular-nums">
-                          {maxPlays !== null
-                            ? audioPlaysUsed >= maxPlays
-                              ? `Attempt ${maxPlays} of ${maxPlays} (Limit reached)`
-                              : `Attempt ${Math.min(
-                                  audioPlaysUsed + (isAudioPlaying ? 0 : 1),
-                                  maxPlays
-                                )} of ${maxPlays}`
-                            : 'Tap to hear standard Lithuanian pronunciation'}
+                        <div>
+                          <div className="text-sm font-bold text-slate-900">
+                            {exercise.type === 'listening'
+                              ? 'NŠA Listening Audio'
+                              : 'Listen & Recognize'}
+                          </div>
+                          <div className="text-xs text-slate-500 tabular-nums">
+                            {maxPlays !== null
+                              ? audioPlaysUsed >= maxPlays
+                                ? `Attempt ${maxPlays} of ${maxPlays} (Limit reached)`
+                                : `Attempt ${Math.min(
+                                    audioPlaysUsed + (isAudioPlaying ? 0 : 1),
+                                    maxPlays
+                                  )} of ${maxPlays}`
+                              : 'Tap to hear standard Lithuanian pronunciation'}
+                          </div>
                         </div>
                       </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handlePlayAudio()}
+                        disabled={!canPlayAudio}
+                        className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0"
+                      >
+                        {isAudioPlaying ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            <span>Playing...</span>
+                          </>
+                        ) : maxPlays !== null && audioPlaysUsed >= maxPlays ? (
+                          <>
+                            <Lock className="w-3.5 h-3.5" />
+                            <span>2/2 Plays Used</span>
+                          </>
+                        ) : (
+                          <>
+                            <Volume2 className="w-4 h-4" />
+                            <span>
+                              {maxPlays !== null
+                                ? audioPlaysUsed === 0
+                                  ? 'Play (1/2)'
+                                  : 'Replay (2/2)'
+                                : 'Play Audio'}
+                            </span>
+                          </>
+                        )}
+                      </button>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => handlePlayAudio()}
-                      disabled={!canPlayAudio}
-                      className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0"
-                    >
-                      {isAudioPlaying ? (
-                        <>
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>Playing...</span>
-                        </>
-                      ) : maxPlays !== null && audioPlaysUsed >= maxPlays ? (
-                        <>
-                          <Lock className="w-3.5 h-3.5" />
-                          <span>2/2 Plays Used</span>
-                        </>
-                      ) : (
-                        <>
-                          <Volume2 className="w-4 h-4" />
-                          <span>
-                            {maxPlays !== null
-                              ? audioPlaysUsed === 0
-                                ? 'Play (1/2)'
-                                : 'Replay (2/2)'
-                              : 'Play Audio'}
-                          </span>
-                        </>
-                      )}
-                    </button>
+                    {/* Compact Speed Selector (hidden on Boss/Checkpoint listening exams) */}
+                    {!(node.hideHints && exercise.type === 'listening') && (
+                      <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-200/70 flex-wrap">
+                        <span className="text-[11px] font-medium text-slate-500">
+                          Playback speed
+                        </span>
+                        <div
+                          className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-white border border-slate-200/90"
+                          role="group"
+                          aria-label="Audio playback speed"
+                        >
+                          {(
+                            [
+                              { id: 'slow', label: 'Slow' },
+                              { id: 'normal', label: 'Normal' },
+                              { id: 'fast', label: 'Fast' },
+                            ] as const
+                          ).map((preset) => {
+                            const active = audioSpeed === preset.id;
+                            return (
+                              <button
+                                key={preset.id}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => {
+                                  setAudioSpeed(preset.id);
+                                  if (audioRef.current) {
+                                    audioRef.current.playbackRate = AUDIO_SPEED_RATES[preset.id];
+                                  }
+                                }}
+                                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors duration-150 cursor-pointer ${
+                                  active
+                                    ? 'bg-[#059669] text-white'
+                                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                                }`}
+                              >
+                                {preset.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               {(exercise.type === 'audio_match' || exercise.type === 'listening') &&
