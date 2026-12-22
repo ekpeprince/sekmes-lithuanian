@@ -39,6 +39,15 @@ type PracticeTab =
   | 'nsa_writing'
   | 'nsa_listening';
 
+function shuffleArray<T>(items: readonly T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
 // High-frequency curated flashcard pairs across A1 Lithuanian
 const VOCABULARY_DECK = [
   { lt: 'Labas rytas', en: 'Good morning', note: 'Greeting (masculine rytas)' },
@@ -84,6 +93,7 @@ export default function PracticePage() {
   const [drillScore, setDrillScore] = useState(0);
   const [drillCombo, setDrillCombo] = useState(0);
   const [drillQuestionIndex, setDrillQuestionIndex] = useState(0);
+  const [drillAnsweredCount, setDrillAnsweredCount] = useState(0);
   const [drillFinished, setDrillFinished] = useState(false);
   const drillScoreSavedRef = useRef(false);
 
@@ -96,7 +106,7 @@ export default function PracticePage() {
         correct: 'Ačiū',
         options: [
           { lt: 'Ačiū', en: 'Thank you' },
-          { lt: 'Prašom', en: 'Please / You are welcome' },
+          { lt: 'Prašau', en: 'Please / You are welcome' },
           { lt: 'Labas', en: 'Hello / Hi' },
           { lt: 'Taip', en: 'Yes' },
         ],
@@ -225,6 +235,14 @@ export default function PracticePage() {
     ];
   }, []);
 
+  const buildShuffledDrillDeck = () =>
+    shuffleArray(speedQuestions).map((question) => ({
+      ...question,
+      options: shuffleArray(question.options),
+    }));
+
+  const [activeDrillQuestions, setActiveDrillQuestions] = useState(speedQuestions);
+
   // Speed drill timer effect (stable interval)
   useEffect(() => {
     if (!drillActive) return;
@@ -259,16 +277,18 @@ export default function PracticePage() {
   const startSpeedDrill = () => {
     sounds.playClick();
     drillScoreSavedRef.current = false;
+    setActiveDrillQuestions(buildShuffledDrillDeck());
     setDrillTimeLeft(60);
     setDrillScore(0);
     setDrillCombo(0);
     setDrillQuestionIndex(0);
+    setDrillAnsweredCount(0);
     setDrillFinished(false);
     setDrillActive(true);
   };
 
   const handleDrillAnswer = (option: string) => {
-    const currentQ = speedQuestions[drillQuestionIndex % speedQuestions.length];
+    const currentQ = activeDrillQuestions[drillQuestionIndex] || activeDrillQuestions[0];
     if (option === currentQ.correct) {
       sounds.playSuccess();
       const comboMultiplier = drillCombo >= 4 ? 2 : drillCombo >= 2 ? 1.5 : 1;
@@ -279,7 +299,13 @@ export default function PracticePage() {
       sounds.playError();
       setDrillCombo(0);
     }
-    setDrillQuestionIndex((prev) => prev + 1);
+    setDrillAnsweredCount((prev) => prev + 1);
+    if (drillQuestionIndex + 1 >= activeDrillQuestions.length) {
+      setActiveDrillQuestions(buildShuffledDrillDeck());
+      setDrillQuestionIndex(0);
+    } else {
+      setDrillQuestionIndex((prev) => prev + 1);
+    }
   };
 
   const currentFlashcard = VOCABULARY_DECK[cardIndex];
@@ -741,38 +767,33 @@ export default function PracticePage() {
                 {/* Question with English Subtitle */}
                 <div className="text-center my-6 flex flex-col items-center">
                   <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                    Question #{drillQuestionIndex + 1}
+                    Question #{drillAnsweredCount + 1}
                   </span>
                   <h3 className="text-2xl sm:text-3xl font-black text-slate-900 mt-1">
-                    {speedQuestions[drillQuestionIndex % speedQuestions.length].q}
+                    {(activeDrillQuestions[drillQuestionIndex] || activeDrillQuestions[0]).q}
                   </h3>
-                  {speedQuestions[drillQuestionIndex % speedQuestions.length].englishSubtitle && (
+                  {(activeDrillQuestions[drillQuestionIndex] || activeDrillQuestions[0]).englishSubtitle && (
                     <div className="inline-flex items-center gap-1.5 mt-2.5 px-3 py-1 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800 shadow-2xs">
                       <span className="font-black uppercase tracking-wider text-[10px] text-emerald-700">
                         English Subtitle:
                       </span>
                       <span className="italic">
-                        {speedQuestions[drillQuestionIndex % speedQuestions.length].englishSubtitle}
+                        {(activeDrillQuestions[drillQuestionIndex] || activeDrillQuestions[0]).englishSubtitle}
                       </span>
                     </div>
                   )}
                 </div>
 
-                {/* 4 Fast Options with English Subtitles */}
+                {/* 4 Fast Lithuanian Options */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl mx-auto">
-                  {speedQuestions[drillQuestionIndex % speedQuestions.length].options.map((opt, i) => (
+                  {(activeDrillQuestions[drillQuestionIndex] || activeDrillQuestions[0]).options.map((opt) => (
                     <button
-                      key={`speed-opt-${opt.lt}-${i}`}
+                      key={`speed-opt-${drillQuestionIndex}-${opt.lt}`}
                       type="button"
                       onClick={() => handleDrillAnswer(opt.lt)}
                       className="btn-tactile p-4 rounded-2xl bg-slate-50 hover:bg-sky-50 border-2 border-slate-200 hover:border-sky-400 text-slate-800 font-black text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5"
                     >
                       <span className="text-base font-black text-slate-900">{opt.lt}</span>
-                      {opt.en && (
-                        <span className="text-xs font-semibold text-slate-500 italic">
-                          {opt.en}
-                        </span>
-                      )}
                     </button>
                   ))}
                 </div>
