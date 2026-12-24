@@ -35,6 +35,26 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (/\[[^\]]*\]/.test(submission)) {
+      return NextResponse.json(
+        {
+          error:
+            'Please replace all bracket placeholders (like [...]) with your own Lithuanian words before grading.',
+        },
+        { status: 400 }
+      );
+    }
+
+    if (/\s\/\s/.test(submission)) {
+      return NextResponse.json(
+        {
+          error:
+            'Please choose one option instead of leaving "/" template choices before grading.',
+        },
+        { status: 400 }
+      );
+    }
+
     const cefr: RagCefrLevel = body.cefr === 'A2' ? 'A2' : 'A1';
     const wordCount = submission.split(/\s+/).filter(Boolean).length;
 
@@ -80,7 +100,8 @@ Rules:
 4. Provide a natural, clean corrected version in Bendrinė lietuvių kalba matching the learner's intended meaning.
 5. Write examinerNote and every errors[].reason in clear, concise English.
 6. Keep correctedLithuanian and every errors[].correction strictly in standard Lithuanian (Bendrinė lietuvių kalba) with complete diacritics (ą, č, ę, ė, į, š, ų, ū, ž) and accurate gender/case agreement (e.g., "Laba diena!", never "Labas diena!").
-7. If the submission is random gibberish, keyboard smashing, or contains no meaningful Lithuanian response, set overallScore to 0, passed to false, all four breakdown fields to 0, return a single concise error entry in errors whose correction matches correctedLithuanian verbatim (never invent two different example personas), and provide one single accurate model answer in correctedLithuanian addressing all bullet points.`;
+7. If the submission is random gibberish, keyboard smashing, or contains no meaningful Lithuanian response, set overallScore to 0, passed to false, all four breakdown fields to 0, return a single concise error entry in errors whose correction matches correctedLithuanian verbatim (never invent two different example personas), and provide one single accurate model answer in correctedLithuanian addressing all bullet points.
+8. Never award a passing score to an unfilled template, bracketed placeholder (e.g. [...]), or unpicked slash option (e.g. studijuoju / dirbu). Never include placeholder brackets or slash choices inside correctedLithuanian; always output complete, natural Bendrinė lietuvių kalba.`;
 
     const prompt = `RETRIEVED NŠA RUBRIC & GRAMMAR GROUND TRUTH:
 ${combinedContext}

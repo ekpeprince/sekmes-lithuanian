@@ -178,7 +178,13 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
 
   const exercise = node.exercises[currentIdx];
   const totalExercises = node.exercises.length;
-  const progressPct = Math.round(((currentIdx + (submitted ? 1 : 0)) / totalExercises) * 100);
+  const isWritingFailed =
+    exercise?.type === 'writing' && submitted && Boolean(writingGrade && !writingGrade.passed);
+  const progressPct = isWritingFailed
+    ? totalExercises === 1
+      ? (writingGrade?.overallScore ?? 0)
+      : Math.round((currentIdx / totalExercises) * 100)
+    : Math.round(((currentIdx + (submitted ? 1 : 0)) / totalExercises) * 100);
   const NodeIcon = NODE_HEADER_ICONS[node.nodeType];
 
   const shuffledWordBank = useMemo(() => {
@@ -398,6 +404,18 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
 
   const handleGradeWriting = async () => {
     if (!exercise.writingPrompt || !writingText.trim() || isGradingWriting) return;
+    if (/\[[^\]]*\]/.test(writingText)) {
+      setWritingError(
+        'Please replace all bracket placeholders (like [...]) with your own Lithuanian words before submitting.'
+      );
+      return;
+    }
+    if (/\s\/\s/.test(writingText)) {
+      setWritingError(
+        'Please choose one option instead of leaving "/" template choices (for example, pick "studijuoju" or "dirbu").'
+      );
+      return;
+    }
     setIsGradingWriting(true);
     setWritingError(null);
     setWritingGrade(null);
@@ -690,7 +708,11 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
             <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
               <div
                 className={`h-full rounded-full transition-all duration-300 ${
-                  node.nodeType === 'checkpoint' ? 'bg-amber-500' : 'bg-emerald-600'
+                  isWritingFailed
+                    ? 'bg-rose-500'
+                    : node.nodeType === 'checkpoint'
+                    ? 'bg-amber-500'
+                    : 'bg-emerald-600'
                 }`}
                 style={{ width: `${progressPct}%` }}
               />
