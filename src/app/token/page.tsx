@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Image from 'next/image';
 import { ProfileDashboard } from '@/components/profile/ProfileDashboard';
+import { useIsNativeApp } from '@/hooks/useIsNativeApp';
 import {
   ExternalLink,
   Copy,
@@ -61,6 +62,7 @@ const TRADING_VENUES = [
 ];
 
 export default function TokenPortalPage() {
+  const isNativeApp = useIsNativeApp();
   const [copied, setCopied] = useState(false);
 
   const handleCopy = () => {
@@ -75,12 +77,16 @@ export default function TokenPortalPage() {
       <header className="sticky top-0 z-30 flex md:hidden items-center justify-between h-14 px-4 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
         <div className="flex items-center gap-2">
           <Coins className="h-4 w-4 text-[#D97706] shrink-0" />
-          <h1 className="text-lg font-bold tracking-tight text-slate-900">$LABAS Wallet</h1>
+          <h1 className="text-lg font-bold tracking-tight text-slate-900">
+            {isNativeApp ? 'Study Perks & Coins' : '$LABAS Wallet'}
+          </h1>
         </div>
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-[#059669] text-[11px] font-semibold">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
-          <span>Mainnet</span>
-        </span>
+        {!isNativeApp && (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-[#059669] text-[11px] font-semibold">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
+            <span>Mainnet</span>
+          </span>
+        )}
       </header>
 
       <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 pt-5 sm:pt-8 pb-28 space-y-6">
@@ -88,21 +94,27 @@ export default function TokenPortalPage() {
         <div className="hidden md:flex items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              $LABAS Wallet &amp; Asset
+              {isNativeApp ? 'Study Perks & Coins' : '$LABAS Wallet & Asset'}
             </h1>
             <p className="text-sm text-slate-500 mt-0.5">
-              Earn $LABASCOIN through Lithuanian lessons and settle natively on Stellar Mainnet.
+              {isNativeApp
+                ? 'Earn Study Coins through Lithuanian lessons and spend them on in-app perks.'
+                : 'Earn $LABASCOIN through Lithuanian lessons and settle natively on Stellar Mainnet.'}
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-slate-200/80 text-xs font-semibold text-slate-700 shrink-0">
-            <span className="h-2 w-2 rounded-full bg-[#10B981]" />
-            <span>Stellar Mainnet</span>
-          </span>
+          {!isNativeApp && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-slate-200/80 text-xs font-semibold text-slate-700 shrink-0">
+              <span className="h-2 w-2 rounded-full bg-[#10B981]" />
+              <span>Stellar Mainnet</span>
+            </span>
+          )}
         </div>
 
-        {/* 1. Interactive $LABAS Wallet Card */}
+        {/* 1. Interactive Balance / Wallet Card */}
         <ProfileDashboard mode="wallet" />
 
+        {!isNativeApp && (
+          <>
         {/* 2. Unified Asset Overview, Key Specs & Verified Issuer (Single Clean Surface) */}
         <section
           aria-label="$LABASCOIN Asset Overview"
@@ -335,6 +347,8 @@ export default function TokenPortalPage() {
             </a>
           </div>
         </footer>
+          </>
+        )}
       </div>
     </div>
   );

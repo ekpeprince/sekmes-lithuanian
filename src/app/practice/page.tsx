@@ -29,6 +29,7 @@ import { MistakeRetryCard } from '@/components/MistakeRetryCard';
 import { SpeakingLab } from '@/components/SpeakingLab';
 import { NsaWritingMock, NsaListeningDrill } from '@/components/PracticeExamDrills';
 import { useActiveTimer } from '@/hooks/useActiveTimer';
+import { useIsNativeApp } from '@/hooks/useIsNativeApp';
 
 type PracticeTab =
   | 'hub'
@@ -68,6 +69,7 @@ const VOCABULARY_DECK = [
 ];
 
 export default function PracticePage() {
+  const isNativeApp = useIsNativeApp();
   const {
     progress,
     resolveMistakeById,
@@ -441,7 +443,7 @@ export default function PracticePage() {
                   NŠA Exam Prep
                 </h3>
                 <p className="text-xs text-slate-500 font-medium mt-1 leading-relaxed">
-                  Official A1–A2 exam writing mocks with rubric grading and strict 2-play listening drills.
+                  Practice A1–A2 exam writing mocks with rubric grading and strict 2-play listening drills.
                 </p>
               </div>
               <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-emerald-600">
@@ -830,7 +832,8 @@ export default function PracticePage() {
                 <div className="mb-6 max-w-sm mx-auto p-3 rounded-2xl border border-amber-300 bg-gradient-to-r from-amber-50 to-amber-100/80 flex items-center justify-center gap-2">
                   <Coins className="w-5 h-5 text-amber-600 shrink-0" />
                   <span className="text-xs font-black text-amber-950">
-                    +{((Math.round(drillScore / 2)) / 100).toFixed(2)} $LABASCOIN Earned!
+                    +{((Math.round(drillScore / 2)) / 100).toFixed(2)}{' '}
+                    {isNativeApp ? 'Study Coins Earned!' : '$LABASCOIN Earned!'}
                   </span>
                 </div>
 

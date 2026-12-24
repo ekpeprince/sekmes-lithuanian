@@ -111,7 +111,7 @@ export default async function Image() {
               fontWeight: 500,
             }}
           >
-            Learn Lithuanian with gamified lessons, interactive native audio, Aistė speaking tutor, and earn real $LABAS crypto rewards on Stellar!
+            Learn Lithuanian with gamified lessons, interactive native audio, and Aistė AI speaking tutor.
           </p>
         </div>
 
@@ -140,9 +140,9 @@ export default async function Image() {
               </span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '24px' }}>🪙</span>
+              <span style={{ fontSize: '24px' }}>📚</span>
               <span style={{ fontSize: '18px', fontWeight: 700, color: '#FDB913' }}>
-                Earn $LABAS on Stellar
+                A1–A2 Exam Practice
               </span>
             </div>
           </div>

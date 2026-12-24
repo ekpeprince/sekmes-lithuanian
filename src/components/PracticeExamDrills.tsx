@@ -984,7 +984,7 @@ export const NsaListeningDrill: React.FC<{ onXpEarned?: (xp: number) => void }> 
           </span>
         </div>
 
-        {/* Official NŠA 2-Play Limit Counter */}
+        {/* Practice NŠA 2-Play Limit Counter */}
         <span
           className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg border tabular-nums ${
             playsUsed >= MAX_PLAYS_PER_ATTEMPT
@@ -1021,7 +1021,7 @@ export const NsaListeningDrill: React.FC<{ onXpEarned?: (xp: number) => void }> 
           <div>
             <div className="text-sm font-bold text-slate-900">NŠA Audio Recording</div>
             <div className="text-xs text-slate-500">
-              Official exam rule: max 2 plays per attempt ({MAX_PLAYS_PER_ATTEMPT - playsUsed}{' '}
+              Practice exam rule: max 2 plays per attempt ({MAX_PLAYS_PER_ATTEMPT - playsUsed}{' '}
               remaining)
             </div>
           </div>

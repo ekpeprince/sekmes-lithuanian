@@ -41,6 +41,7 @@ import { OfflineAudioPackCard } from '@/components/OfflineAudioPackCard';
 import { LithuanianFlagEmblem } from '@/components/LithuanianFlagEmblem';
 import StellarWalletModal from '@/components/profile/StellarWalletModal';
 import { LabasPerksModal } from '@/components/LabasPerksModal';
+import { useIsNativeApp } from '@/hooks/useIsNativeApp';
 import { LEAGUE_TIERS, LeagueTier, getLeagueTierByXp } from '@/lib/league';
 import { TokenClaimRecord } from '@/types/lesson';
 
@@ -586,6 +587,7 @@ export const ProfileDashboard: React.FC<{ mode?: 'profile' | 'wallet' }> = ({
     applyXpClaim,
   } = useGame();
   const { user, loading: authLoading, signOut, deleteAccount } = useAuth();
+  const isNativeApp = useIsNativeApp();
 
   const [showWalletModal, setShowWalletModal] = useState(false);
   const [showPerksModal, setShowPerksModal] = useState(false);
@@ -910,6 +912,67 @@ export const ProfileDashboard: React.FC<{ mode?: 'profile' | 'wallet' }> = ({
   };
 
   if (mode === 'wallet') {
+    if (isNativeApp) {
+      return (
+        <>
+          <section
+            aria-label="In-App Study Coins Balance"
+            className="rounded-2xl bg-white border border-slate-200/80 p-5 sm:p-6"
+          >
+            <div className="flex items-start gap-3">
+              <div className="h-10 w-10 rounded-xl bg-emerald-50 border border-emerald-200/70 flex items-center justify-center text-[#059669] shrink-0">
+                <Coins className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-base font-bold tracking-tight text-slate-900">
+                  Study Coins Balance
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5 leading-snug">
+                  100 XP = 1 Study Coin &middot; Spend in-app on hearts and streak shields
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 pt-5 border-t border-slate-100 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-400 block">
+                  Available Balance
+                </span>
+                <div className="mt-1 flex items-baseline gap-1.5">
+                  <span className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 tabular-nums">
+                    {internalLabasBalance.toFixed(2)}
+                  </span>
+                  <span className="text-sm font-semibold text-[#059669]">Coins</span>
+                </div>
+              </div>
+
+              <div className="flex flex-col items-start sm:items-end gap-1.5">
+                <div className="text-xs text-slate-500 font-medium tabular-nums">
+                  Earned XP:{' '}
+                  <span className="font-semibold text-slate-900">{xpBalance.toLocaleString()} XP</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowPerksModal(true)}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 hover:text-[#059669] bg-slate-50 hover:bg-emerald-50/60 border border-slate-200/80 hover:border-emerald-200/80 px-3 py-1.5 rounded-lg transition-colors duration-150 cursor-pointer"
+                >
+                  <span>Spend in Perks Store</span>
+                  <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <LabasPerksModal
+            isOpen={showPerksModal}
+            onClose={() => setShowPerksModal(false)}
+          />
+
+          <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} />
+        </>
+      );
+    }
+
     return (
       <>
         <StellarRewardsCard
@@ -1044,31 +1107,61 @@ export const ProfileDashboard: React.FC<{ mode?: 'profile' | 'wallet' }> = ({
           }}
         />
 
-        {/* 2. Clean $LABAS Balance Summary Card (Routes to dedicated $LABAS tab) */}
-        <Link
-          href="/token"
-          onClick={() => sounds.playClick()}
-          className="rounded-2xl bg-white border border-slate-200/80 hover:border-emerald-300/80 px-4 py-3.5 flex items-center justify-between gap-3 transition-colors duration-150 group"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="h-10 w-10 rounded-xl bg-emerald-50 border border-emerald-200/70 flex items-center justify-center text-[#059669] shrink-0">
-              <Coins className="h-4 w-4" />
+        {/* 2. Clean Balance Summary Card */}
+        {isNativeApp ? (
+          <button
+            type="button"
+            onClick={() => {
+              sounds.playClick();
+              setShowPerksModal(true);
+            }}
+            className="w-full text-left rounded-2xl bg-white border border-slate-200/80 hover:border-emerald-300/80 px-4 py-3.5 flex items-center justify-between gap-3 transition-colors duration-150 group cursor-pointer"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="h-10 w-10 rounded-xl bg-emerald-50 border border-emerald-200/70 flex items-center justify-center text-[#059669] shrink-0">
+                <Coins className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <span className="text-xs font-medium text-slate-500 block leading-tight">
+                  Study Coins
+                </span>
+                <span className="text-base font-bold text-slate-900 tabular-nums leading-snug">
+                  {internalLabasBalance.toFixed(2)} Coins
+                </span>
+              </div>
             </div>
-            <div className="min-w-0">
-              <span className="text-xs font-medium text-slate-500 block leading-tight">
-                $LABAS Balance
-              </span>
-              <span className="text-base font-bold text-slate-900 tabular-nums leading-snug">
-                {internalLabasBalance.toFixed(2)} $LABAS
-              </span>
-            </div>
-          </div>
 
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#059669] group-hover:text-emerald-700 shrink-0">
-            <span>Open Wallet</span>
-            <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform duration-150" />
-          </span>
-        </Link>
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#059669] group-hover:text-emerald-700 shrink-0">
+              <span>Open Perks</span>
+              <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform duration-150" />
+            </span>
+          </button>
+        ) : (
+          <Link
+            href="/token"
+            onClick={() => sounds.playClick()}
+            className="rounded-2xl bg-white border border-slate-200/80 hover:border-emerald-300/80 px-4 py-3.5 flex items-center justify-between gap-3 transition-colors duration-150 group"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="h-10 w-10 rounded-xl bg-emerald-50 border border-emerald-200/70 flex items-center justify-center text-[#059669] shrink-0">
+                <Coins className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <span className="text-xs font-medium text-slate-500 block leading-tight">
+                  $LABAS Balance
+                </span>
+                <span className="text-base font-bold text-slate-900 tabular-nums leading-snug">
+                  {internalLabasBalance.toFixed(2)} $LABAS
+                </span>
+              </div>
+            </div>
+
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#059669] group-hover:text-emerald-700 shrink-0">
+              <span>Open Wallet</span>
+              <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform duration-150" />
+            </span>
+          </Link>
+        )}
 
         {/* 3. Grouped Utility, Community & Legal List (Hairline dividers instead of floating cards) */}
         <section
@@ -1159,13 +1252,15 @@ export const ProfileDashboard: React.FC<{ mode?: 'profile' | 'wallet' }> = ({
         </section>
       </div>
 
-      {/* Stellar Wallet Modal */}
-      <StellarWalletModal
-        isOpen={showWalletModal}
-        onClose={() => setShowWalletModal(false)}
-        onSave={handleSaveWalletAddress}
-        initialAddress={linkedWallet}
-      />
+      {/* Stellar Wallet Modal (Web only) */}
+      {!isNativeApp && (
+        <StellarWalletModal
+          isOpen={showWalletModal}
+          onClose={() => setShowWalletModal(false)}
+          onSave={handleSaveWalletAddress}
+          initialAddress={linkedWallet}
+        />
+      )}
 
       {/* $LABAS In-App Perks & Power-Ups Store Modal */}
       <LabasPerksModal

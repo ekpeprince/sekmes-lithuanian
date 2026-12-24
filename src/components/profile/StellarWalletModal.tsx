@@ -3,6 +3,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Wallet, ShieldCheck, X, AlertCircle, Sparkles, ExternalLink } from 'lucide-react';
+import { useIsNativeApp } from '@/hooks/useIsNativeApp';
 
 interface StellarWalletModalProps {
   isOpen: boolean;
@@ -17,6 +18,7 @@ export default function StellarWalletModal({
   onSave,
   initialAddress,
 }: StellarWalletModalProps) {
+  const isNativeApp = useIsNativeApp();
   const [address, setAddress] = useState(initialAddress || '');
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
@@ -28,7 +30,7 @@ export default function StellarWalletModal({
     }
   }, [isOpen, initialAddress]);
 
-  if (!isOpen) return null;
+  if (!isOpen || isNativeApp) return null;
 
   const handleSave = async () => {
     setError('');

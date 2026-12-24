@@ -23,9 +23,11 @@ import { AuthModal } from '@/components/AuthModal';
 import { NotificationModal } from '@/components/NotificationModal';
 import { LabasAppLogo } from '@/components/LabasAppLogo';
 import { LabasPerksModal } from '@/components/LabasPerksModal';
+import { useIsNativeApp } from '@/hooks/useIsNativeApp';
 
 export const Navbar: React.FC = () => {
   const pathname = usePathname();
+  const isNativeApp = useIsNativeApp();
   const { progress, refillHearts, spendLabas, toggleSound } = useGame();
   const { user, loading: authLoading } = useAuth();
   const [showHeartModal, setShowHeartModal] = useState(false);
@@ -168,10 +170,10 @@ export const Navbar: React.FC = () => {
               type="button"
               onClick={() => setShowPerksModal(true)}
               className="hidden md:inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-amber-200/90 bg-amber-50/70 hover:bg-amber-100/70 text-amber-900 text-xs font-semibold transition-colors duration-150 cursor-pointer shrink-0 select-none"
-              title="Open $LABAS Perks Store"
+              title={isNativeApp ? 'Open Study Perks Store' : 'Open $LABAS Perks Store'}
             >
               <Coins className="h-3.5 w-3.5 text-[#D97706] shrink-0" />
-              <span>$LABAS</span>
+              <span>{isNativeApp ? 'Perks' : '$LABAS'}</span>
             </button>
 
             {/* Sign In Button when logged out */}
@@ -236,7 +238,9 @@ export const Navbar: React.FC = () => {
                       className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200/90 text-amber-900 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors duration-150 cursor-pointer"
                     >
                       <Coins className="h-4 w-4 text-[#D97706]" />
-                      <span>Instant Refill (0.50 $LABAS)</span>
+                      <span>
+                        {isNativeApp ? 'Instant Refill (0.50 Coins)' : 'Instant Refill (0.50 $LABAS)'}
+                      </span>
                     </button>
                   </>
                 )}
@@ -250,7 +254,7 @@ export const Navbar: React.FC = () => {
                   className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-700 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors duration-150 cursor-pointer"
                 >
                   <Coins className="h-4 w-4 text-[#D97706]" />
-                  <span>Open $LABAS Perks</span>
+                  <span>{isNativeApp ? 'Open Study Perks' : 'Open $LABAS Perks'}</span>
                 </button>
 
                 <button

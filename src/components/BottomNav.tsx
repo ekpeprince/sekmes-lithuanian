@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { BookOpen, Sparkles, Dumbbell, Trophy, User, Coins } from 'lucide-react';
+import { useIsNativeApp } from '@/hooks/useIsNativeApp';
 
 export interface NavItem {
   href: string;
@@ -55,6 +56,10 @@ export const BOTTOM_NAV_ITEMS: NavItem[] = [
 
 export const BottomNav: React.FC = () => {
   const pathname = usePathname();
+  const isNativeApp = useIsNativeApp();
+  const navItems = isNativeApp
+    ? BOTTOM_NAV_ITEMS.filter((item) => item.href !== '/token')
+    : BOTTOM_NAV_ITEMS;
 
   // If in active lesson runner, don't show bottom navigation bar to maximize focus
   if (pathname.startsWith('/lesson/')) {
@@ -66,7 +71,7 @@ export const BottomNav: React.FC = () => {
       aria-label="Mobile Navigation"
       className="fixed bottom-0 left-0 right-0 z-40 flex md:hidden items-center justify-around border-t border-slate-200/80 bg-white/95 backdrop-blur-md px-1 pt-1 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-lg"
     >
-      {BOTTOM_NAV_ITEMS.map((item) => {
+      {navItems.map((item) => {
         const Icon = item.icon;
         const isActive = item.matches(pathname);
 

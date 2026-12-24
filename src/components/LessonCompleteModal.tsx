@@ -5,6 +5,7 @@ import Link from 'next/link';
 import confetti from 'canvas-confetti';
 import { Zap, Heart, Flame, ArrowRight, Home, Coins, Sparkles } from 'lucide-react';
 import { sounds } from '@/lib/audio';
+import { useIsNativeApp } from '@/hooks/useIsNativeApp';
 
 interface LessonCompleteModalProps {
   xpEarned: number;
@@ -22,6 +23,7 @@ export const LessonCompleteModal: React.FC<LessonCompleteModalProps> = ({
   nextLessonId,
 }) => {
   const labasEarned = Number((xpEarned / 100).toFixed(2));
+  const isNativeApp = useIsNativeApp();
 
   useEffect(() => {
     // Play celebratory sound
@@ -80,14 +82,18 @@ export const LessonCompleteModal: React.FC<LessonCompleteModalProps> = ({
               <div>
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="text-base font-black text-amber-950">
-                    +{labasEarned.toFixed(2)} $LABASCOIN
+                    +{labasEarned.toFixed(2)} {isNativeApp ? 'Study Coins' : '$LABASCOIN'}
                   </span>
-                  <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[9px] font-black uppercase text-white tracking-wider">
-                    On-Chain Micro-Reward
-                  </span>
+                  {!isNativeApp && (
+                    <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[9px] font-black uppercase text-white tracking-wider">
+                      On-Chain Micro-Reward
+                    </span>
+                  )}
                 </div>
                 <p className="text-[11px] font-semibold text-amber-900/80 leading-tight mt-0.5">
-                  Added to your wallet • Spend on perks or cash out on Stellar DEX
+                  {isNativeApp
+                    ? 'Added to your in-app balance • Spend on hearts and streak shields'
+                    : 'Added to your wallet • Spend on perks or cash out on Stellar DEX'}
                 </p>
               </div>
             </div>
@@ -141,14 +147,16 @@ export const LessonCompleteModal: React.FC<LessonCompleteModalProps> = ({
             </Link>
           ) : null}
 
-          <div className="grid grid-cols-2 gap-2">
-            <Link
-              href="/token"
-              className="rounded-2xl border-2 border-amber-300 bg-amber-50 hover:bg-amber-100 py-3 font-extrabold text-xs text-amber-900 flex items-center justify-center gap-1.5 transition-colors"
-            >
-              <Coins className="h-4 w-4 text-amber-600" />
-              <span>$LABAS Portal</span>
-            </Link>
+          <div className={`grid gap-2 ${isNativeApp ? 'grid-cols-1' : 'grid-cols-2'}`}>
+            {!isNativeApp && (
+              <Link
+                href="/token"
+                className="rounded-2xl border-2 border-amber-300 bg-amber-50 hover:bg-amber-100 py-3 font-extrabold text-xs text-amber-900 flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <Coins className="h-4 w-4 text-amber-600" />
+                <span>$LABAS Portal</span>
+              </Link>
+            )}
             <Link
               href="/"
               className="rounded-2xl border-2 border-slate-200 bg-slate-50 hover:bg-slate-100 py-3 font-extrabold text-xs text-slate-700 flex items-center justify-center gap-1.5 transition-colors"

@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { BookOpen, Dumbbell, User, Sparkles, Trophy, Coins } from 'lucide-react';
 import { BottomNav } from '@/components/BottomNav';
 import { LithuanianFlagEmblem } from '@/components/LithuanianFlagEmblem';
+import { useIsNativeApp } from '@/hooks/useIsNativeApp';
 
 const DESKTOP_NAV_ITEMS = [
   {
@@ -48,6 +49,10 @@ const DESKTOP_NAV_ITEMS = [
 
 export const Sidebar: React.FC = () => {
   const pathname = usePathname();
+  const isNativeApp = useIsNativeApp();
+  const navItems = isNativeApp
+    ? DESKTOP_NAV_ITEMS.filter((item) => item.href !== '/token')
+    : DESKTOP_NAV_ITEMS;
 
   // If in active lesson runner or isolated full-page views (/admin, /blog), don't show sidebar/bottom bar
   if (pathname.startsWith('/lesson/') || pathname.startsWith('/admin') || pathname.startsWith('/blog')) {
@@ -59,7 +64,7 @@ export const Sidebar: React.FC = () => {
       {/* Desktop Sidebar (Left column) */}
       <aside className="hidden md:flex flex-col w-64 border-r-2 border-slate-200 bg-white min-h-[calc(100vh-65px)] p-4 shrink-0">
         <nav className="flex flex-col gap-1.5">
-          {DESKTOP_NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = item.matches(pathname);
             return (

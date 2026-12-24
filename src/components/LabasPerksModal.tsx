@@ -15,6 +15,7 @@ import {
   Crown,
 } from 'lucide-react';
 import { useGame } from '@/context/GameContext';
+import { useIsNativeApp } from '@/hooks/useIsNativeApp';
 
 interface LabasPerksModalProps {
   isOpen: boolean;
@@ -23,6 +24,7 @@ interface LabasPerksModalProps {
 
 export const LabasPerksModal: React.FC<LabasPerksModalProps> = ({ isOpen, onClose }) => {
   const { progress, spendLabas } = useGame();
+  const isNativeApp = useIsNativeApp();
   const [purchaseSuccess, setPurchaseSuccess] = useState<string | null>(null);
   const [purchaseError, setPurchaseError] = useState<string | null>(null);
 
@@ -69,7 +71,7 @@ export const LabasPerksModal: React.FC<LabasPerksModalProps> = ({ isOpen, onClos
             </div>
             <div>
               <h2 className="text-base font-black text-slate-900 tracking-tight">
-                $LABAS Perks &amp; Store
+                {isNativeApp ? 'Study Perks & Store' : '$LABAS Perks & Store'}
               </h2>
               <p className="text-xs text-slate-500">
                 Spend in-app earnings to boost your learning
@@ -93,17 +95,21 @@ export const LabasPerksModal: React.FC<LabasPerksModalProps> = ({ isOpen, onClos
             </span>
             <span className="text-xl font-black text-emerald-700 tracking-tight">
               {internalBalance.toFixed(2)}{' '}
-              <span className="text-xs font-bold text-emerald-600">$LABAS</span>
+              <span className="text-xs font-bold text-emerald-600">
+                {isNativeApp ? 'Coins' : '$LABAS'}
+              </span>
             </span>
           </div>
-          <Link
-            href="/token"
-            onClick={onClose}
-            className="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-emerald-300 text-emerald-800 text-xs font-black inline-flex items-center gap-1 shadow-2xs transition"
-          >
-            <span>Token Portal</span>
-            <ArrowUpRight className="w-3 h-3" />
-          </Link>
+          {!isNativeApp && (
+            <Link
+              href="/token"
+              onClick={onClose}
+              className="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-emerald-300 text-emerald-800 text-xs font-black inline-flex items-center gap-1 shadow-2xs transition"
+            >
+              <span>Token Portal</span>
+              <ArrowUpRight className="w-3 h-3" />
+            </Link>
+          )}
         </div>
 
         {/* Feedback banners */}
@@ -153,7 +159,7 @@ export const LabasPerksModal: React.FC<LabasPerksModalProps> = ({ isOpen, onClos
                   : 'bg-rose-500 hover:bg-rose-600 text-white shadow-xs'
               }`}
             >
-              {currentHearts === 5 ? 'Full' : '0.50 $LABAS'}
+              {currentHearts === 5 ? 'Full' : isNativeApp ? '0.50 Coins' : '0.50 $LABAS'}
             </button>
           </div>
 
@@ -188,46 +194,50 @@ export const LabasPerksModal: React.FC<LabasPerksModalProps> = ({ isOpen, onClos
                   : 'bg-blue-600 hover:bg-blue-700 text-white shadow-xs'
               }`}
             >
-              1.00 $LABAS
+              {isNativeApp ? '1.00 Coins' : '1.00 $LABAS'}
             </button>
           </div>
 
-          {/* Perk 3: LabasApp Pro 20% Discount */}
-          <div className="p-3.5 rounded-2xl border-2 border-amber-200/80 bg-gradient-to-br from-amber-50/40 to-amber-100/30 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-700 shrink-0">
-                <Crown className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-black text-amber-950">
-                    LabasApp Pro 20% Off
-                  </span>
-                  <span className="text-[9px] font-black uppercase text-amber-800 bg-amber-200/70 px-1.5 py-0.5 rounded">
-                    Discount
+          {/* Perk 3: LabasApp Pro 20% Discount (Web only) */}
+          {!isNativeApp && (
+            <div className="p-3.5 rounded-2xl border-2 border-amber-200/80 bg-gradient-to-br from-amber-50/40 to-amber-100/30 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-700 shrink-0">
+                  <Crown className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-black text-amber-950">
+                      LabasApp Pro 20% Off
+                    </span>
+                    <span className="text-[9px] font-black uppercase text-amber-800 bg-amber-200/70 px-1.5 py-0.5 rounded">
+                      Discount
+                    </span>
+                  </div>
+                  <span className="text-[11px] text-amber-900/80 block">
+                    Pay with $LABAS on Stellar to get 20% off
                   </span>
                 </div>
-                <span className="text-[11px] text-amber-900/80 block">
-                  Pay with $LABAS on Stellar to get 20% off
-                </span>
               </div>
-            </div>
 
-            <Link
-              href="/token"
-              onClick={onClose}
-              className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black transition shrink-0 shadow-xs inline-flex items-center gap-1"
-            >
-              <span>Learn How</span>
-              <ArrowUpRight className="w-3 h-3" />
-            </Link>
-          </div>
+              <Link
+                href="/token"
+                onClick={onClose}
+                className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black transition shrink-0 shadow-xs inline-flex items-center gap-1"
+              >
+                <span>Learn How</span>
+                <ArrowUpRight className="w-3 h-3" />
+              </Link>
+            </div>
+          )}
 
         </div>
 
         {/* Footer Note */}
         <p className="text-center text-[11px] text-slate-400 font-medium">
-          Earn $LABAS automatically (100 XP = 1 $LABAS). Spend in-app or withdraw on Stellar anytime.
+          {isNativeApp
+            ? 'Earn Coins automatically (100 XP = 1 Coin). Spend in-app on hearts and streak shields.'
+            : 'Earn $LABAS automatically (100 XP = 1 $LABAS). Spend in-app or withdraw on Stellar anytime.'}
         </p>
       </div>
     </div>

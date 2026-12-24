@@ -29,6 +29,7 @@ import {
 import { sounds } from '@/lib/audio';
 import { AuthModal } from '@/components/AuthModal';
 import StellarWalletModal from '@/components/profile/StellarWalletModal';
+import { useIsNativeApp } from '@/hooks/useIsNativeApp';
 import { TokenClaimRecord } from '@/types/lesson';
 
 const XP_PER_LABAS = 100;
@@ -55,6 +56,7 @@ export const RewardsDashboard: React.FC = () => {
     applyXpClaim,
   } = useGame();
   const { user } = useAuth();
+  const isNativeApp = useIsNativeApp();
 
   const [showWalletModal, setShowWalletModal] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -308,6 +310,55 @@ export const RewardsDashboard: React.FC = () => {
       setIsClaiming(false);
     }
   };
+
+  if (isNativeApp) {
+    return (
+      <section
+        aria-label="In-App Study XP and Coins"
+        className="bg-white border-2 border-emerald-200/90 rounded-3xl p-4 sm:p-5 shadow-xs mb-2"
+      >
+        <div className="flex items-center gap-2.5 pb-3.5 mb-3.5 border-b border-slate-100">
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-sm shrink-0">
+            <Sparkles className="w-5 h-5" />
+          </div>
+          <div>
+            <h2 className="text-sm sm:text-base font-black text-slate-900 tracking-tight">
+              Study XP &amp; Coins
+            </h2>
+            <p className="text-[11px] font-medium text-slate-500">
+              Earn Study Coins from Lithuanian lessons (100 XP = 1 Coin) for in-app perks
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3 flex flex-col justify-between">
+            <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
+              <span>Available XP Balance</span>
+              <Zap className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+            </div>
+            <div className="mt-1 flex items-baseline gap-1.5">
+              <span className="text-xl font-black text-slate-900">{xpBalance}</span>
+              <span className="text-xs font-bold text-slate-500">XP</span>
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-emerald-50/70 border border-emerald-200/80 p-3 flex flex-col justify-between">
+            <div className="flex items-center justify-between text-[11px] font-bold text-emerald-800">
+              <span>Study Coins Balance</span>
+              <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+            </div>
+            <div className="mt-1 flex items-baseline gap-1.5">
+              <span className="text-xl font-black text-emerald-900">
+                {internalLabasBalance.toFixed(2)}
+              </span>
+              <span className="text-xs font-black text-emerald-700">Coins</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section
