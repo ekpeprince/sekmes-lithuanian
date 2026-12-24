@@ -680,7 +680,7 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
 
         {/* Progress Track */}
         {!finished && (
-          <div className="px-4 sm:px-6 pt-3 shrink-0">
+          <div className="px-4 sm:px-6 pt-3 pb-3 bg-white border-b border-slate-100 shrink-0">
             <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 mb-1.5">
               <span>
                 Task {currentIdx + 1} of {totalExercises}
@@ -699,7 +699,7 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
         )}
 
         {/* Scrollable Body (pb-8 ensures footer never clips feedback text) */}
-        <div className="p-4 sm:p-6 pb-8 overflow-y-auto flex-1">
+        <div className="p-4 sm:p-6 pb-8 overflow-y-auto flex-1 min-h-0">
           {finished ? (
             <div className="py-4 text-center">
               <div
@@ -1476,7 +1476,7 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                   {isGradingWriting ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Grading with NŠA Rubric...</span>
+                      <span>Grading Writing...</span>
                     </>
                   ) : (
                     <>
@@ -1485,6 +1485,36 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
                     </>
                   )}
                 </button>
+              ) : writingGrade && !writingGrade.passed ? (
+                <div className="w-full sm:w-auto flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isSavingProgress}
+                    onClick={handleNext}
+                    className="flex-1 sm:flex-none min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-60 text-slate-800 text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors duration-150 cursor-pointer"
+                  >
+                    {isSavingProgress ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Saving...</span>
+                      </>
+                    ) : (
+                      <span>Continue</span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSubmitted(false);
+                      setFinalScoreOverride(null);
+                      setWritingError(null);
+                      requestAnimationFrame(() => textareaRef.current?.focus());
+                    }}
+                    className="flex-1 sm:flex-none min-h-[44px] px-5 py-2.5 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors duration-150 cursor-pointer"
+                  >
+                    <span>Edit &amp; Retry</span>
+                  </button>
+                </div>
               ) : (
                 <button
                   type="button"

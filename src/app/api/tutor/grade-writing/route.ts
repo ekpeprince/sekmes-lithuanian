@@ -28,6 +28,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (submission.length > 2000) {
+      return NextResponse.json(
+        { error: 'Response is too long. Please keep it concise.' },
+        { status: 400 }
+      );
+    }
+
     const cefr: RagCefrLevel = body.cefr === 'A2' ? 'A2' : 'A1';
     const wordCount = submission.split(/\s+/).filter(Boolean).length;
 
@@ -51,8 +58,9 @@ export async function POST(req: NextRequest) {
 
     const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
     if (!apiKey) {
+      console.error('[GRADE_WRITING_ERROR]: GEMINI_API_KEY is not configured.');
       return NextResponse.json(
-        { error: 'GEMINI_API_KEY is not configured.' },
+        { error: 'Failed to grade writing submission.' },
         { status: 500 }
       );
     }
@@ -69,7 +77,10 @@ Rules:
    - structure (0-20): greeting, connectors (nes, todėl, bet, kad), sign-off.
    - grammarAndCases (0-30): case endings, verb tenses, reflexive prefix placement.
    - orthographyAndDiacritics (0-20): accurate Lithuanian diacritics and spelling.
-4. Provide a natural, clean corrected version in Bendrinė lietuvių kalba matching the learner's intended meaning.`;
+4. Provide a natural, clean corrected version in Bendrinė lietuvių kalba matching the learner's intended meaning.
+5. Write examinerNote and every errors[].reason in clear, concise English.
+6. Keep correctedLithuanian and every errors[].correction strictly in standard Lithuanian (Bendrinė lietuvių kalba) with complete diacritics (ą, č, ę, ė, į, š, ų, ū, ž) and accurate gender/case agreement (e.g., "Laba diena!", never "Labas diena!").
+7. If the submission is random gibberish, keyboard smashing, or contains no meaningful Lithuanian response, set overallScore to 0, passed to false, all four breakdown fields to 0, return a single concise error entry in errors whose correction matches correctedLithuanian verbatim (never invent two different example personas), and provide one single accurate model answer in correctedLithuanian addressing all bullet points.`;
 
     const prompt = `RETRIEVED NŠA RUBRIC & GRAMMAR GROUND TRUTH:
 ${combinedContext}
@@ -192,12 +203,7 @@ ${submission}
       );
     }
     return NextResponse.json(
-      {
-        error:
-          errObj?.message && errObj.message.length <= 160
-            ? errObj.message
-            : 'Failed to grade writing submission.',
-      },
+      { error: 'Failed to grade writing submission.' },
       { status: 500 }
     );
   }
