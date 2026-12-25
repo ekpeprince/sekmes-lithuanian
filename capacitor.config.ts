@@ -5,11 +5,11 @@ const config: CapacitorConfig = {
   appName: 'LabasApp',
   webDir: 'public',
   server: {
-    url: 'https://labasapp.com',
+    url: 'https://www.labasapp.com',
     cleartext: false,
     allowNavigation: [
-      'labasapp.com',
       'www.labasapp.com',
+      'labasapp.com',
       '*.firebaseapp.com',
       'accounts.google.com',
       'appleid.apple.com',

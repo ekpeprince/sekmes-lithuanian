@@ -67,6 +67,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       throw new Error('Firebase credentials are not configured in .env.local yet.');
     }
     if (Capacitor.isNativePlatform()) {
+      if (!Capacitor.isPluginAvailable('FirebaseAuthentication')) {
+        throw new Error(
+          'Please update LabasApp to the latest version to use Google Sign-In, or sign in with email and password.'
+        );
+      }
       const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
       const result = await FirebaseAuthentication.signInWithGoogle();
       const idToken = result.credential?.idToken;
@@ -76,6 +81,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const credential = GoogleAuthProvider.credential(idToken);
       await signInWithCredential(auth, credential);
       return;
+    }
+    const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+    const isEmbeddedWebView =
+      /;\s*wv\)|FBAN|FBAV|Instagram|Line\/|Twitter/i.test(ua) ||
+      (/iPhone|iPad|iPod/i.test(ua) && !/Safari/i.test(ua));
+    if (isEmbeddedWebView) {
+      throw new Error(
+        'Google Sign-In is unavailable in this in-app browser. Please sign in with email and password or open www.labasapp.com in your browser.'
+      );
     }
     await signInWithPopup(auth, googleProvider);
   };
