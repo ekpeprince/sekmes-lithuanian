@@ -5,6 +5,8 @@ import {
   User,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithCredential,
+  GoogleAuthProvider,
   OAuthProvider,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -13,6 +15,7 @@ import {
   updateProfile,
   deleteUser,
 } from 'firebase/auth';
+import { Capacitor } from '@capacitor/core';
 import { collection, deleteDoc, doc, getDocs } from 'firebase/firestore';
 import { auth, db, googleProvider, isFirebaseConfigured } from '@/lib/firebase';
 
@@ -63,12 +66,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!auth || !googleProvider || !isFirebaseConfigured) {
       throw new Error('Firebase credentials are not configured in .env.local yet.');
     }
+    if (Capacitor.isNativePlatform()) {
+      const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
+      const result = await FirebaseAuthentication.signInWithGoogle();
+      const idToken = result.credential?.idToken;
+      if (!idToken) {
+        throw new Error('Google Sign-In did not return an ID token.');
+      }
+      const credential = GoogleAuthProvider.credential(idToken);
+      await signInWithCredential(auth, credential);
+      return;
+    }
     await signInWithPopup(auth, googleProvider);
   };
 
   const signInWithApple = async () => {
     if (!auth || !isFirebaseConfigured) {
       throw new Error('Firebase credentials are not configured in .env.local yet.');
+    }
+    if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios') {
+      const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
+      const result = await FirebaseAuthentication.signInWithApple();
+      const idToken = result.credential?.idToken;
+      if (!idToken) {
+        throw new Error('Apple Sign-In did not return an ID token.');
+      }
+      const provider = new OAuthProvider('apple.com');
+      const credential = provider.credential({
+        idToken,
+        rawNonce: result.credential?.nonce,
+      });
+      await signInWithCredential(auth, credential);
+      return;
     }
     const appleProvider = new OAuthProvider('apple.com');
     appleProvider.addScope('email');

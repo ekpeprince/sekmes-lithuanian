@@ -1,0 +1,56 @@
+{
+  "project_info": {
+    "project_number": "844007390724",
+    "firebase_url": "https://sekmes-default-rtdb.firebaseio.com",
+    "project_id": "sekmes",
+    "storage_bucket": "sekmes.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:844007390724:android:1fc52ffcd0dfd21611ff51",
+        "android_client_info": {
+          "package_name": "com.esortechnology.labasapp"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "844007390724-4s31c60r5qk9necvng1omo1q5clb1qho.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.esortechnology.labasapp",
+            "certificate_hash": "579eb926a40a2f7ae8bb8d3054ee94c374c3ef85"
+          }
+        },
+        {
+          "client_id": "844007390724-8bktclcd7ph1kgt630203tho8peuq5cj.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.esortechnology.labasapp",
+            "certificate_hash": "d45eee2a82a963a277e043298e5b4f94ad0185ee"
+          }
+        },
+        {
+          "client_id": "844007390724-h6qtg210861se9b397ht4gclkhjdlk5t.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC8-PXdSgD0JdqXBPSWBk-c_uHRaO_KJDg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "844007390724-h6qtg210861se9b397ht4gclkhjdlk5t.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
