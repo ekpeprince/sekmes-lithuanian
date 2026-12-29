@@ -1,5 +1,8 @@
 // Notification Center for Sėkmės Lithuanian PWA
 
+import { Capacitor } from '@capacitor/core';
+import { arrayUnion, doc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { db, isFirebaseConfigured } from './firebase';
 import { getLocalDateString } from './storage';
 
 export interface NotificationSettings {
@@ -343,5 +346,77 @@ export function checkDailyNotifications(params: {
     }
   } else if (params.hearts < 5) {
     localStorage.setItem(LAST_HEART_ALERT_KEY, 'needs_refill');
+  }
+}
+
+let nativePushListenersBound = false;
+let activeNativePushUid: string | null = null;
+
+/**
+ * Registers native FCM push notifications on Capacitor iOS/Android and persists
+ * the device token, timezone, and lastActiveDate (YYYY-MM-DD) to Firestore `users/{uid}`.
+ * Safe no-op on web browsers; guards against duplicate listener registration.
+ */
+export async function registerNativePush(uid: string): Promise<boolean> {
+  if (typeof window === 'undefined' || !Capacitor.isNativePlatform()) {
+    return false;
+  }
+  const cleanUid = uid.trim();
+  if (!cleanUid) return false;
+
+  activeNativePushUid = cleanUid;
+
+  try {
+    const { PushNotifications } = await import('@capacitor/push-notifications');
+
+    if (!nativePushListenersBound) {
+      nativePushListenersBound = true;
+
+      await PushNotifications.addListener('registration', async (token) => {
+        const targetUid = activeNativePushUid;
+        const fcmToken = typeof token?.value === 'string' ? token.value.trim() : '';
+        if (!targetUid || !fcmToken || !db || !isFirebaseConfigured) return;
+
+        try {
+          const timezone =
+            Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+          const lastActiveDate = getLocalDateString(new Date());
+          const userRef = doc(db, 'users', targetUid);
+
+          await setDoc(
+            userRef,
+            {
+              fcmTokens: arrayUnion(fcmToken),
+              timezone,
+              lastActiveDate,
+              updatedAt: serverTimestamp(),
+            },
+            { merge: true }
+          );
+        } catch {
+          // Non-fatal Firestore write failure; never log token values
+        }
+      });
+
+      await PushNotifications.addListener('registrationError', () => {
+        // Non-fatal native push registration error
+      });
+    }
+
+    const permStatus = await PushNotifications.checkPermissions();
+    let receiveState = permStatus.receive;
+    if (receiveState === 'prompt' || receiveState === 'prompt-with-rationale') {
+      const requested = await PushNotifications.requestPermissions();
+      receiveState = requested.receive;
+    }
+
+    if (receiveState !== 'granted') {
+      return false;
+    }
+
+    await PushNotifications.register();
+    return true;
+  } catch {
+    return false;
   }
 }

@@ -63,6 +63,50 @@ if (fs.existsSync(packageResolvedPath)) {
   console.log('✓ Removed stale iOS SPM Package.resolved.');
 }
 
+// 3b. Ensure CapApp-SPM enables the Google Sign-In trait and links FirebaseCore + FirebaseMessaging
+const capAppSpmPath = path.join(root, 'ios', 'App', 'CapApp-SPM', 'Package.swift');
+if (fs.existsSync(capAppSpmPath)) {
+  let spm = fs.readFileSync(capAppSpmPath, 'utf8');
+  let spmModified = false;
+
+  if (spm.includes('// swift-tools-version: 5.9')) {
+    spm = spm.replace('// swift-tools-version: 5.9', '// swift-tools-version: 6.1');
+    spmModified = true;
+  }
+
+  const authPkgNoTrait =
+    '.package(name: "CapacitorFirebaseAuthentication", path: "../../../node_modules/@capacitor-firebase/authentication")';
+  const authPkgWithTrait =
+    '.package(name: "CapacitorFirebaseAuthentication", path: "../../../node_modules/@capacitor-firebase/authentication", traits: ["Google"])';
+  if (spm.includes(authPkgNoTrait) && !spm.includes(authPkgWithTrait)) {
+    spm = spm.replace(authPkgNoTrait, authPkgWithTrait);
+    spmModified = true;
+  }
+
+  if (!spm.includes('firebase-ios-sdk.git')) {
+    spm = spm.replace(
+      'dependencies: [\n',
+      'dependencies: [\n        .package(url: "https://github.com/firebase/firebase-ios-sdk.git", from: "13.3.0"),\n'
+    );
+    spmModified = true;
+  }
+
+  if (!spm.includes('name: "FirebaseMessaging"')) {
+    spm = spm.replace(
+      '.product(name: "Capacitor", package: "capacitor-ios"),',
+      '.product(name: "Capacitor", package: "capacitor-ios"),\n                .product(name: "FirebaseCore", package: "firebase-ios-sdk"),\n                .product(name: "FirebaseMessaging", package: "firebase-ios-sdk"),'
+    );
+    spmModified = true;
+  }
+
+  if (spmModified) {
+    fs.writeFileSync(capAppSpmPath, spm, 'utf8');
+    console.log('✓ Patched ios/App/CapApp-SPM/Package.swift with Google trait & FirebaseMessaging.');
+  } else {
+    console.log('✓ ios/App/CapApp-SPM/Package.swift already configured.');
+  }
+}
+
 const capacitorScopeDir = path.join(root, 'node_modules', '@capacitor');
 if (fs.existsSync(capacitorScopeDir)) {
   for (const entry of fs.readdirSync(capacitorScopeDir)) {

@@ -35,7 +35,7 @@ import {
   saveStellarWalletToCloud,
   logLearningAchievementToCloud,
 } from '@/lib/progressSync';
-import { checkDailyNotifications } from '@/lib/notifications';
+import { checkDailyNotifications, registerNativePush } from '@/lib/notifications';
 
 interface GameContextType {
   progress: UserProgress;
@@ -115,6 +115,8 @@ export const GameProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   // When user signs in, load and merge cloud progress
   useEffect(() => {
     if (!user) return;
+
+    void registerNativePush(user.uid);
 
     loadProgressFromCloud(user.uid).then((cloudProg) => {
       if (cloudProg) {

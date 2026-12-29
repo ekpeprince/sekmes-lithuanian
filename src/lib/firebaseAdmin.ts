@@ -1,10 +1,12 @@
 import { initializeApp, getApps, cert, applicationDefault, type App } from 'firebase-admin/app';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { getAuth, type Auth } from 'firebase-admin/auth';
+import { getMessaging, type Messaging } from 'firebase-admin/messaging';
 
 let adminApp: App | null = null;
 let adminDb: Firestore | null = null;
 let adminAuth: Auth | null = null;
+let adminMessaging: Messaging | null = null;
 let initAttempted = false;
 
 function ensureAdminApp(): App | null {
@@ -74,6 +76,19 @@ export function getAdminAuth(): Auth | null {
     return adminAuth;
   } catch (err) {
     console.warn('[FIREBASE_ADMIN_AUTH_NOTICE]:', (err as Error)?.message || err);
+    return null;
+  }
+}
+
+export function getAdminMessaging(): Messaging | null {
+  if (adminMessaging) return adminMessaging;
+  try {
+    const app = ensureAdminApp();
+    if (!app) return null;
+    adminMessaging = getMessaging(app);
+    return adminMessaging;
+  } catch (err) {
+    console.warn('[FIREBASE_ADMIN_MESSAGING_NOTICE]:', (err as Error)?.message || err);
     return null;
   }
 }

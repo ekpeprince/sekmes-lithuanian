@@ -54,6 +54,8 @@
 	<string>LabasApp uses speech recognition to transcribe your Lithuanian pronunciation and provide real-time feedback.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>FirebaseAppDelegateProxyEnabled</key>
+	<false/>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
