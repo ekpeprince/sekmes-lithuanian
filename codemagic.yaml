@@ -32,8 +32,18 @@ workflows:
       - name: Increment build number
         script: |
           cd ios/App
-          LATEST_BUILD=$(app-store-connect get-latest-testflight-build-number "$BUNDLE_ID" || echo 0)
-          agvtool new-version -all $(($LATEST_BUILD + 1))
+          APP_ID=$(app-store-connect list-apps --bundle-id "$BUNDLE_ID" --json 2>/dev/null | python3 -c "import sys, json; data = json.load(sys.stdin); items = data if isinstance(data, list) else data.get('data', []); print(items[0].get('id', '') if items else '')" 2>/dev/null || echo "")
+          LATEST_BUILD=0
+          if [ -n "$APP_ID" ]; then
+            LATEST_BUILD=$(app-store-connect get-latest-testflight-build-number "$APP_ID" 2>/dev/null || echo 0)
+          fi
+          CURRENT_CI_BUILD=${PROJECT_BUILD_NUMBER:-1}
+          BASE_BUILD=$(( LATEST_BUILD > CURRENT_CI_BUILD ? LATEST_BUILD : CURRENT_CI_BUILD ))
+          if [ "$BASE_BUILD" -lt 1 ]; then BASE_BUILD=1; fi
+          NEXT_BUILD=$((BASE_BUILD + 1))
+          echo "Setting iOS build number to $NEXT_BUILD (App Store latest: $LATEST_BUILD, CI build: $CURRENT_CI_BUILD)"
+          sed -i '' "s/CURRENT_PROJECT_VERSION = [0-9]*;/CURRENT_PROJECT_VERSION = $NEXT_BUILD;/g" App.xcodeproj/project.pbxproj
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $NEXT_BUILD" App/Info.plist
       - name: Build signed IPA for App Store
         script: |
           if [ -d "ios/App/App.xcworkspace" ]; then
