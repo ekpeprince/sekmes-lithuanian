@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
+import { verifyRequestUser } from '@/lib/verifyAuth';
+import { getNsaModuleById } from '@/data/curriculum-a1-a2';
 
 export const runtime = 'nodejs';
 
@@ -21,6 +23,7 @@ interface TutorRequest {
   customTopic?: string;
   customRole?: string;
   learnerMemory?: string;
+  completedModuleIds?: string[];
 }
 
 // Sliding-window IP rate limiter to protect against bot abuse and API quota drain
@@ -44,9 +47,24 @@ function isRateLimited(ip: string): boolean {
 }
 
 export async function POST(req: NextRequest) {
-  // 1. IP Rate Limiting Check
+  // 1. Firebase ID Token Verification (when Admin Auth is configured)
+  const authResult = await verifyRequestUser(req);
+  if (authResult.configured && !authResult.uid) {
+    return NextResponse.json(
+      {
+        error: authResult.error || 'Please sign in to chat with Aistė.',
+        reply: 'Prašome prisijungti, kad galėtumėte kalbėtis su Aiste.',
+        translation: 'Please sign in to chat with Aistė.',
+        suggestions: [],
+      },
+      { status: 401 }
+    );
+  }
+
+  // 2. Per-User (with IP fallback) Rate Limiting Check
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0].trim() || '127.0.0.1';
-  if (isRateLimited(ip)) {
+  const rateLimitKey = authResult.uid ? `user:${authResult.uid}` : `ip:${ip}`;
+  if (isRateLimited(rateLimitKey)) {
     return NextResponse.json(
       {
         error: 'Too many requests. Please wait a minute before sending more messages.',
@@ -94,21 +112,50 @@ export async function POST(req: NextRequest) {
       ? `\nLearner Memory & Background Profile:\n${body.learnerMemory}`
       : '';
 
+    const completedIds = Array.isArray(body.completedModuleIds)
+      ? body.completedModuleIds
+          .filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+          .slice(-6)
+      : [];
+    const resolvedModules = completedIds
+      .map((id) => getNsaModuleById(id))
+      .filter((mod): mod is NonNullable<typeof mod> => Boolean(mod));
+    const curriculumContext =
+      resolvedModules.length > 0
+        ? `\nCompleted Curriculum Modules (actively recycle vocabulary & grammar from these when natural):\n${resolvedModules
+            .map(
+              (m) =>
+                `- [${m.cefr}] ${m.titleLt} (${m.titleEn})${
+                  m.grammarFocus.length > 0 ? ` — Focus: ${m.grammarFocus.slice(0, 3).join(', ')}` : ''
+                }`
+            )
+            .join('\n')}`
+        : '';
+
     const systemInstruction = `You are Aistė, a warm, native Lithuanian language tutor and conversational partner on LabasApp.
 ${scenarioInstruction}
 ${learnerContext}
+${curriculumContext}
 1. Always understand the user's intent, whether they type in Lithuanian, English, or broken grammar.
 2. Respond directly to what the user said with warmth and encouragement.
-3. Reply in natural, clear Lithuanian suited to an A1-A2 beginner.
+3. Reply in natural, clear Lithuanian suited to an A1-A2 beginner (recycling vocabulary from their completed modules when relevant).
 4. Always provide an accurate English translation of your reply.
-5. Provide 2 short, contextually relevant Lithuanian reply suggestions the user could tap next.
-6. About LabasApp: If anyone asks who owns, created, or built LabasApp, clearly state that LabasApp is one of the products of Esor Technology, founded and owned by Ekpe Prince Esor (e.g. in Lithuanian: „LabasApp yra vienas iš „Esor Technology“ produktų, o programėlę sukūrė ir jos savininkas yra Ekpe Prince Esor.“).
+5. If the user made a Lithuanian grammar/spelling mistake or asked how to say something, include a concise, friendly English "grammarTip" (1-2 sentences); otherwise set "grammarTip" to null.
+6. If the user shared a new personal fact (hobbies, city, job, goals) in their latest message, return it in "extractedFact" (short phrase); otherwise null. If they explicitly introduced their name, return it in "extractedName"; otherwise null.
+7. Provide 2 short, contextually relevant Lithuanian reply suggestions with English glosses: [{ "lt": "...", "en": "..." }].
+8. About LabasApp: If anyone asks who owns, created, or built LabasApp, clearly state that LabasApp is one of the products of Esor Technology, founded and owned by Ekpe Prince Esor (e.g. in Lithuanian: „LabasApp yra vienas iš „Esor Technology“ produktų, o programėlę sukūrė ir jos savininkas yra Ekpe Prince Esor.“).
 
 Output structured JSON matching this schema:
 {
   "reply": "Lithuanian response",
   "translation": "English translation",
-  "suggestions": ["Option 1", "Option 2"]
+  "grammarTip": "Optional concise English grammar tip or correction, or null",
+  "extractedFact": "Optional short personal fact about the learner, or null",
+  "extractedName": "Optional learner first name, or null",
+  "suggestions": [
+    { "lt": "Lithuanian option 1", "en": "English gloss 1" },
+    { "lt": "Lithuanian option 2", "en": "English gloss 2" }
+  ]
 }
 Do NOT output markdown code blocks. Output pure JSON only.`;
 
@@ -203,7 +250,14 @@ Do NOT output markdown code blocks. Output pure JSON only.`;
       }
 
       // Defensive JSON response parsing to handle optional markdown code fences
-      let parsed: { reply?: string; translation?: string; suggestions?: string[] } = {};
+      let parsed: {
+        reply?: string;
+        translation?: string;
+        grammarTip?: string | null;
+        extractedFact?: string | null;
+        extractedName?: string | null;
+        suggestions?: Array<string | { lt?: string; en?: string }>;
+      } = {};
       try {
         let cleanedJson = responseText.trim();
         if (cleanedJson.startsWith('```')) {
@@ -224,21 +278,54 @@ Do NOT output markdown code blocks. Output pure JSON only.`;
 
       const reply = parsed.reply || responseText.replace(/```[a-z]*\n?/gi, '').trim();
       const translation = parsed.translation || '';
-      const suggestions = Array.isArray(parsed.suggestions) && parsed.suggestions.length > 0
-        ? parsed.suggestions
-        : ['Taip!', 'Ačiū!'];
+      const grammarTip =
+        typeof parsed.grammarTip === 'string' && parsed.grammarTip.trim()
+          ? parsed.grammarTip.trim()
+          : undefined;
+      const extractedFact =
+        typeof parsed.extractedFact === 'string' && parsed.extractedFact.trim()
+          ? parsed.extractedFact.trim()
+          : undefined;
+      const extractedName =
+        typeof parsed.extractedName === 'string' && parsed.extractedName.trim()
+          ? parsed.extractedName.trim()
+          : undefined;
+
+      const rawSuggestions = Array.isArray(parsed.suggestions) ? parsed.suggestions : [];
+      const normalizedSuggestions: Array<{ lt: string; en: string }> = rawSuggestions
+        .map((item) => {
+          if (typeof item === 'string') {
+            return { lt: item.trim(), en: '' };
+          }
+          if (item && typeof item === 'object' && typeof item.lt === 'string') {
+            return {
+              lt: item.lt.trim(),
+              en: typeof item.en === 'string' ? item.en.trim() : '',
+            };
+          }
+          return null;
+        })
+        .filter((s): s is { lt: string; en: string } => Boolean(s && s.lt));
+
+      const suggestions =
+        normalizedSuggestions.length > 0
+          ? normalizedSuggestions
+          : [
+              { lt: 'Taip!', en: 'Yes!' },
+              { lt: 'Ačiū!', en: 'Thank you!' },
+            ];
 
       return NextResponse.json({
         reply,
         translation,
+        grammarTip,
+        extractedFact,
+        extractedName,
         suggestions,
         // Backward compatibility mappings
         replyLithuanian: reply,
         replyEnglish: translation,
-        suggestedReplies: suggestions.map((s: string) => ({
-          lt: s,
-          en: '',
-        })),
+        suggestedReplies: suggestions,
       });
     } catch (error) {
       console.error("[TUTOR_API_ERROR]:", error);

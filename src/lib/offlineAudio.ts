@@ -1,6 +1,7 @@
 // Offline Audio Cache & Pre-Caching Manager for Sėkmės PWA
 import { UNITS } from '@/data/curriculum';
 import { SPEAKING_DRILLS } from '@/data/speakingDrills';
+import { auth } from '@/lib/firebase';
 
 export const AUDIO_CACHE_NAME = 'sekmes-audio-aiste-v1';
 
@@ -130,6 +131,16 @@ export async function downloadOfflineAudioPack(
   let loaded = 0;
   let consecutiveFailures = 0;
 
+  let authHeaders: Record<string, string> | undefined;
+  if (auth?.currentUser) {
+    try {
+      const token = await auth.currentUser.getIdToken();
+      if (token) authHeaders = { Authorization: `Bearer ${token}` };
+    } catch {
+      // Proceed without header; server enforces auth if configured
+    }
+  }
+
   for (const phrase of phrases) {
     let fetchedFromNetwork = false;
     try {
@@ -140,7 +151,10 @@ export async function downloadOfflineAudioPack(
       const cached = await cache.match(request);
       if (!cached) {
         fetchedFromNetwork = true;
-        const response = await fetch(request);
+        const response = await fetch(audioUrl, {
+          method: 'GET',
+          headers: authHeaders,
+        });
         if (response.ok && response.status === 200) {
           await cache.put(request, response.clone());
           consecutiveFailures = 0;

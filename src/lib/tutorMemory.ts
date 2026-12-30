@@ -1,4 +1,6 @@
 // Persistent Long-Term Memory for AI Lithuanian Tutor (Aistė)
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { db, isFirebaseConfigured } from '@/lib/firebase';
 
 export interface TutorMemory {
   learnerName?: string;
@@ -100,6 +102,83 @@ export function addWeakSpot(spot: string): TutorMemory {
 export function clearTutorMemory(): TutorMemory {
   saveTutorMemory(DEFAULT_TUTOR_MEMORY);
   return DEFAULT_TUTOR_MEMORY;
+}
+
+export async function syncTutorMemoryToCloud(
+  uid: string,
+  memory: TutorMemory
+): Promise<void> {
+  if (!uid || !db || !isFirebaseConfigured) return;
+  try {
+    const ref = doc(db, 'users', uid, 'tutorMemory', 'profile');
+    await setDoc(
+      ref,
+      {
+        learnerName: memory.learnerName ?? null,
+        facts: memory.facts.slice(0, 16),
+        weakSpots: memory.weakSpots.slice(0, 10),
+        recentTopics: memory.recentTopics.slice(0, 6),
+        lastSessionDate: memory.lastSessionDate ?? null,
+        totalSessions: memory.totalSessions,
+        tutorName: 'Aistė',
+        updatedAt: Date.now(),
+      },
+      { merge: true }
+    );
+  } catch (err) {
+    console.warn('[TUTOR_MEMORY_CLOUD_SAVE_ERROR]:', err);
+  }
+}
+
+export async function syncTutorMemoryFromCloud(uid: string): Promise<TutorMemory> {
+  const local = getTutorMemory();
+  if (!uid || !db || !isFirebaseConfigured) return local;
+
+  try {
+    const ref = doc(db, 'users', uid, 'tutorMemory', 'profile');
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      if (local.facts.length > 0 || local.learnerName || local.totalSessions > 0) {
+        void syncTutorMemoryToCloud(uid, local);
+      }
+      return local;
+    }
+
+    const cloud = snap.data() as Partial<TutorMemory>;
+    const mergeUnique = (a: string[] = [], b: string[] = [], max = 16): string[] => {
+      const seen = new Set<string>();
+      const out: string[] = [];
+      for (const item of [...a, ...b]) {
+        const trimmed = typeof item === 'string' ? item.trim() : '';
+        if (trimmed && !seen.has(trimmed)) {
+          seen.add(trimmed);
+          out.push(trimmed);
+          if (out.length >= max) break;
+        }
+      }
+      return out;
+    };
+
+    const merged: TutorMemory = {
+      learnerName: local.learnerName || (typeof cloud.learnerName === 'string' ? cloud.learnerName : undefined),
+      facts: mergeUnique(local.facts, Array.isArray(cloud.facts) ? cloud.facts : [], 16),
+      weakSpots: mergeUnique(local.weakSpots, Array.isArray(cloud.weakSpots) ? cloud.weakSpots : [], 10),
+      recentTopics: mergeUnique(local.recentTopics, Array.isArray(cloud.recentTopics) ? cloud.recentTopics : [], 6),
+      lastSessionDate: local.lastSessionDate || (typeof cloud.lastSessionDate === 'string' ? cloud.lastSessionDate : undefined),
+      totalSessions: Math.max(
+        local.totalSessions || 0,
+        typeof cloud.totalSessions === 'number' ? cloud.totalSessions : 0
+      ),
+      tutorName: 'Aistė',
+    };
+
+    saveTutorMemory(merged);
+    void syncTutorMemoryToCloud(uid, merged);
+    return merged;
+  } catch (err) {
+    console.warn('[TUTOR_MEMORY_CLOUD_SYNC_ERROR]:', err);
+    return local;
+  }
 }
 
 // Generate formatted memory context string to send to the Gemini prompt

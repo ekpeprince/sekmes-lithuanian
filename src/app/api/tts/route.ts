@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { GoogleGenAI, Modality } from '@google/genai';
 import { pcm24kToWav } from '@/lib/geminiLive';
+import { verifyRequestUser } from '@/lib/verifyAuth';
 
 export const runtime = 'nodejs';
 export const maxDuration = 20; // Hard cap: never allow a 300s Vercel hang again
@@ -134,6 +135,20 @@ async function synthesizeLithuanianWav(text: string): Promise<Buffer> {
 }
 
 async function handleTtsRequest(rawText: string, request: NextRequest, isGet: boolean) {
+  // Require Firebase ID token when Firebase Admin Auth is configured
+  const authResult = await verifyRequestUser(request);
+  if (authResult.configured && !authResult.uid) {
+    return Response.json(
+      { error: authResult.error || 'Please sign in to play audio.' },
+      {
+        status: 401,
+        headers: {
+          'Cache-Control': 'no-store',
+        },
+      }
+    );
+  }
+
   const text = (rawText || '').trim();
   if (!text) {
     return new Response('Missing text parameter', { status: 400 });
@@ -159,7 +174,8 @@ async function handleTtsRequest(rawText: string, request: NextRequest, isGet: bo
       request.headers.get('x-forwarded-for')?.split(',')[0].trim() ||
       request.headers.get('x-real-ip')?.trim() ||
       '127.0.0.1';
-    if (isTtsRateLimited(ip)) {
+    const rateLimitKey = authResult.uid ? `user:${authResult.uid}` : `ip:${ip}`;
+    if (isTtsRateLimited(rateLimitKey)) {
       return Response.json(
         { error: 'Too many audio requests. Please wait a moment and try again.' },
         {
@@ -178,15 +194,9 @@ async function handleTtsRequest(rawText: string, request: NextRequest, isGet: bo
     const headers: Record<string, string> = {
       'Content-Type': 'audio/wav',
       'Cache-Control': isGet
-        ? 'public, max-age=604800, s-maxage=2592000, stale-while-revalidate=604800, immutable'
-        : 'public, max-age=86400, stale-while-revalidate=604800',
+        ? 'private, max-age=604800'
+        : 'private, max-age=86400',
     };
-    if (isGet) {
-      headers['CDN-Cache-Control'] =
-        'public, s-maxage=2592000, stale-while-revalidate=604800';
-      headers['Vercel-CDN-Cache-Control'] =
-        'public, s-maxage=2592000, stale-while-revalidate=604800';
-    }
     return new Response(new Uint8Array(wavBuffer), {
       status: 200,
       headers,

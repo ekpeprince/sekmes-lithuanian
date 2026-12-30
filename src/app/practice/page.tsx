@@ -22,8 +22,14 @@ import {
 } from 'lucide-react';
 import { UNITS } from '@/data/curriculum';
 import { useGame } from '@/context/GameContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { sounds } from '@/lib/audio';
 import { haptics } from '@/lib/haptics';
+import {
+  getSavedPhrases,
+  syncSavedPhrasesFromCloud,
+  type SavedPhrase,
+} from '@/lib/savedPhrases';
 import { AudioSpeaker } from '@/components/AudioSpeaker';
 import { MistakeRetryCard } from '@/components/MistakeRetryCard';
 import { SpeakingLab } from '@/components/SpeakingLab';
@@ -70,6 +76,7 @@ const VOCABULARY_DECK = [
 
 export default function PracticePage() {
   const isNativeApp = useIsNativeApp();
+  const { user } = useAuth();
   const {
     progress,
     resolveMistakeById,
@@ -80,6 +87,54 @@ export default function PracticePage() {
   const [activeTab, setActiveTab] = useState<PracticeTab>('hub');
   const [examSubTab, setExamSubTab] = useState<'writing' | 'listening'>('writing');
   const [vocabSubTab, setVocabSubTab] = useState<'flashcards' | 'speed_drill'>('flashcards');
+  const [savedPhrases, setSavedPhrases] = useState<SavedPhrase[]>(() => getSavedPhrases());
+
+  // Deep-link support (e.g. /practice?tab=vocab_drills from Aistė Tutor recap)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const tabParam = new URLSearchParams(window.location.search).get('tab');
+    if (tabParam === 'vocab_drills') {
+      queueMicrotask(() => {
+        setActiveTab('vocab_drills');
+        setVocabSubTab('flashcards');
+      });
+    }
+  }, []);
+
+  // Sync saved phrases from Firestore when signed in
+  useEffect(() => {
+    if (!user?.uid) return;
+    let mounted = true;
+    void syncSavedPhrasesFromCloud(user.uid).then((merged) => {
+      if (mounted) setSavedPhrases(merged);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [user?.uid]);
+
+  const flashcardDeck = useMemo(() => {
+    const seen = new Set<string>();
+    const savedCards = savedPhrases
+      .filter((p) => {
+        const key = p.lt.trim().toLowerCase();
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .map((p) => ({
+        lt: p.lt,
+        en: p.en || 'Saved phrase from Aistė',
+        note: p.note || 'Saved from Aistė',
+        isSaved: true,
+      }));
+
+    const baseCards = VOCABULARY_DECK.filter(
+      (c) => !seen.has(c.lt.trim().toLowerCase())
+    ).map((c) => ({ ...c, isSaved: false }));
+
+    return [...savedCards, ...baseCards];
+  }, [savedPhrases]);
 
   // Track active immersion time while practicing drills, speaking lab or flashcards
   useActiveTimer(activeTab !== 'hub');
@@ -314,24 +369,25 @@ export default function PracticePage() {
     }
   };
 
-  const currentFlashcard = VOCABULARY_DECK[cardIndex];
+  const safeCardIndex = flashcardDeck.length > 0 ? cardIndex % flashcardDeck.length : 0;
+  const currentFlashcard = flashcardDeck[safeCardIndex] || VOCABULARY_DECK[0];
 
   const handleNextCard = () => {
     sounds.playClick();
     setIsFlipped(false);
-    setCardIndex((prev) => (prev + 1) % VOCABULARY_DECK.length);
+    setCardIndex((prev) => (prev + 1) % flashcardDeck.length);
   };
 
   const handlePrevCard = () => {
     sounds.playClick();
     setIsFlipped(false);
-    setCardIndex((prev) => (prev - 1 + VOCABULARY_DECK.length) % VOCABULARY_DECK.length);
+    setCardIndex((prev) => (prev - 1 + flashcardDeck.length) % flashcardDeck.length);
   };
 
   const markKnown = () => {
     sounds.playSuccess();
-    if (!knownCards.includes(cardIndex)) {
-      setKnownCards([...knownCards, cardIndex]);
+    if (!knownCards.includes(safeCardIndex)) {
+      setKnownCards([...knownCards, safeCardIndex]);
     }
     handleNextCard();
   };
@@ -853,10 +909,10 @@ export default function PracticePage() {
             {vocabSubTab === 'flashcards' && (
           <div className="w-full max-w-xl mx-auto flex flex-col items-center">
             {/* Card Progress */}
-            <div className="w-full flex items-center justify-between text-xs font-black text-slate-500 mb-4 px-2">
-              <span>Card {cardIndex + 1} of {VOCABULARY_DECK.length}</span>
+            <div className="w-full flex items-center justify-between text-xs font-black text-slate-500 mb-4 px-2 tabular-nums">
+              <span>Card {safeCardIndex + 1} of {flashcardDeck.length}</span>
               <span className="text-emerald-600">
-                Mastered: {knownCards.length}/{VOCABULARY_DECK.length}
+                Mastered: {knownCards.length}/{flashcardDeck.length}
               </span>
             </div>
 
@@ -865,10 +921,17 @@ export default function PracticePage() {
               onClick={() => { sounds.playClick(); setIsFlipped(!isFlipped); }}
               className="w-full h-80 rounded-3xl bg-white border-2 border-slate-200 shadow-md cursor-pointer select-none p-8 flex flex-col justify-between items-center text-center transition-all hover:border-sky-300 relative group"
             >
-              <div className="w-full flex justify-between items-center">
-                <span className="text-xs font-black uppercase tracking-wider text-slate-400">
-                  {isFlipped ? 'English Translation' : 'Lithuanian Phrase'}
-                </span>
+              <div className="w-full flex justify-between items-center gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-black uppercase tracking-wider text-slate-400">
+                    {isFlipped ? 'English Translation' : 'Lithuanian Phrase'}
+                  </span>
+                  {'isSaved' in currentFlashcard && currentFlashcard.isSaved && (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      Saved from Aistė
+                    </span>
+                  )}
+                </div>
                 <AudioSpeaker text={currentFlashcard.lt} size="sm" as="button" />
               </div>
 

@@ -1,3 +1,15 @@
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  setDoc,
+} from 'firebase/firestore';
+import { db, isFirebaseConfigured } from '@/lib/firebase';
+
 export interface TutorMessage {
   id: string;
   sender: 'user' | 'aiste' | 'leonas';
@@ -152,4 +164,107 @@ export function createNewSession(initialTitle = 'New Conversation'): TutorSessio
   saveSession(newSession);
   setActiveSessionId(newSession.id);
   return newSession;
+}
+
+const MAX_CLOUD_SESSIONS = 20;
+
+export async function saveSessionToCloud(
+  uid: string,
+  session: TutorSession
+): Promise<void> {
+  if (!uid || !db || !isFirebaseConfigured) return;
+  const hasUserMsg = session.messages.some((m) => m.sender === 'user');
+  if (!hasUserMsg) return;
+
+  try {
+    const ref = doc(db, 'users', uid, 'tutorSessions', session.id);
+    const cleanMessages = session.messages.slice(-60).map((m) => ({
+      id: m.id,
+      sender: m.sender,
+      text: m.text,
+      ...(m.translation ? { translation: m.translation } : {}),
+      ...(m.suggestions && m.suggestions.length > 0 ? { suggestions: m.suggestions } : {}),
+      timestamp: m.timestamp,
+    }));
+
+    await setDoc(
+      ref,
+      {
+        id: session.id,
+        title: session.title,
+        createdAt: session.createdAt,
+        updatedAt: session.updatedAt || Date.now(),
+        messages: cleanMessages,
+      },
+      { merge: true }
+    );
+  } catch (err) {
+    console.warn('[TUTOR_SESSION_CLOUD_SAVE_ERROR]:', err);
+  }
+}
+
+export async function deleteSessionFromCloud(
+  uid: string,
+  sessionId: string
+): Promise<void> {
+  if (!uid || !db || !isFirebaseConfigured) return;
+  try {
+    const ref = doc(db, 'users', uid, 'tutorSessions', sessionId);
+    await deleteDoc(ref);
+  } catch (err) {
+    console.warn('[TUTOR_SESSION_CLOUD_DELETE_ERROR]:', err);
+  }
+}
+
+export async function syncTutorSessionsFromCloud(uid: string): Promise<TutorSession[]> {
+  const local = getSessions();
+  if (!uid || !db || !isFirebaseConfigured) return local;
+
+  try {
+    const q = query(
+      collection(db, 'users', uid, 'tutorSessions'),
+      orderBy('updatedAt', 'desc'),
+      limit(MAX_CLOUD_SESSIONS)
+    );
+    const snap = await getDocs(q);
+    const mergedMap = new Map<string, TutorSession>();
+
+    for (const s of local) {
+      mergedMap.set(s.id, s);
+    }
+
+    snap.forEach((docSnap) => {
+      const data = docSnap.data() as Partial<TutorSession>;
+      if (!Array.isArray(data.messages) || data.messages.length === 0) return;
+      const id = typeof data.id === 'string' ? data.id : docSnap.id;
+      const cloudSession: TutorSession = {
+        id,
+        title: typeof data.title === 'string' ? data.title : 'Conversation',
+        createdAt: typeof data.createdAt === 'number' ? data.createdAt : Date.now(),
+        updatedAt: typeof data.updatedAt === 'number' ? data.updatedAt : Date.now(),
+        messages: data.messages.map(migrateLegacyTutorMessage),
+      };
+      const existing = mergedMap.get(id);
+      if (!existing || cloudSession.updatedAt > existing.updatedAt) {
+        mergedMap.set(id, cloudSession);
+      }
+    });
+
+    const merged = Array.from(mergedMap.values()).sort(
+      (a, b) => b.updatedAt - a.updatedAt
+    );
+
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+
+    return merged;
+  } catch (err) {
+    console.warn('[TUTOR_SESSION_CLOUD_SYNC_ERROR]:', err);
+    return local;
+  }
 }

@@ -1,5 +1,6 @@
 import { haptics } from './haptics';
 import { logEvent } from './telemetry';
+import { auth } from './firebase';
 
 // Web Audio API Synthesizer & Speech Synthesis for Lithuanian pronunciation
 
@@ -413,8 +414,19 @@ export async function fetchCachedTtsBlob(
 
   const requestPromise = (async (): Promise<Blob> => {
     try {
+      const headers: Record<string, string> = {};
+      if (auth?.currentUser) {
+        try {
+          const token = await auth.currentUser.getIdToken();
+          if (token) headers.Authorization = `Bearer ${token}`;
+        } catch {
+          // Proceed without header; server enforces auth if configured
+        }
+      }
+
       const res = await fetch(cacheUrl, {
         method: 'GET',
+        headers,
         signal: options?.signal,
       });
 

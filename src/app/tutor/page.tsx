@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
+import Link from 'next/link';
 import {
   Sparkles,
   Volume2,
@@ -31,6 +32,9 @@ import {
   GraduationCap,
   Award,
   Loader2,
+  Bookmark,
+  BookmarkCheck,
+  CheckCircle2,
 } from 'lucide-react';
 import { sounds } from '@/lib/audio';
 import { AisteLiveCallModal } from '@/components/AisteLiveCallModal';
@@ -51,6 +55,8 @@ import {
   setLearnerName,
   formatTutorMemoryPrompt,
   clearTutorMemory,
+  syncTutorMemoryFromCloud,
+  syncTutorMemoryToCloud,
   TutorMemory,
 } from '@/lib/tutorMemory';
 import {
@@ -61,12 +67,23 @@ import {
   getActiveSessionId,
   setActiveSessionId,
   getSession,
+  syncTutorSessionsFromCloud,
+  saveSessionToCloud,
+  deleteSessionFromCloud,
   TutorMessage,
   TutorSession,
   INITIAL_AISTE_GREETING,
   INITIAL_AISTE_TRANSLATION,
   getTimestampNow,
 } from '@/lib/tutorStorage';
+import {
+  getSavedPhrases,
+  savePhrase,
+  removeSavedPhrase,
+  makePhraseId,
+  syncSavedPhrasesFromCloud,
+  type SavedPhrase,
+} from '@/lib/savedPhrases';
 
 import { FREE_CHAT_SCENARIO } from '@/data/scenarios';
 
@@ -442,6 +459,11 @@ export default function TutorPage() {
   const [editingLearnerName, setEditingLearnerName] = useState('');
   const [learnedFactToast, setLearnedFactToast] = useState<string | null>(null);
 
+  // Saved phrases & 5-turn mission recap state
+  const [savedPhrases, setSavedPhrases] = useState<SavedPhrase[]>(() => getSavedPhrases());
+  const [showMissionRecap, setShowMissionRecap] = useState(false);
+  const missionAwardedSessionsRef = useRef<Set<string>>(new Set());
+
   // Custom scenario settings
   const [isCustomModalOpen, setIsCustomModalOpen] = useState(false);
   const [customTopic, setCustomTopic] = useState('Buto nuoma Vilniuje (Apartment Rental)');
@@ -533,6 +555,52 @@ export default function TutorPage() {
     }, 4500);
     return () => clearTimeout(timer);
   }, [learnedFactToast]);
+
+  // Cross-device Firestore sync for tutor memory, sessions, and saved phrases
+  useEffect(() => {
+    if (!user?.uid) return;
+    let mounted = true;
+    const uid = user.uid;
+
+    void Promise.all([
+      syncTutorMemoryFromCloud(uid),
+      syncTutorSessionsFromCloud(uid),
+      syncSavedPhrasesFromCloud(uid),
+    ]).then(([mergedMemory, mergedSessions, mergedPhrases]) => {
+      if (!mounted) return;
+      setMemory(mergedMemory);
+      setEditingLearnerName(mergedMemory.learnerName || '');
+      setSessionsList(mergedSessions);
+      setSavedPhrases(mergedPhrases);
+    });
+
+    return () => {
+      mounted = false;
+    };
+  }, [user?.uid]);
+
+  const savedPhraseIds = new Set(savedPhrases.map((p) => p.id));
+
+  const handleToggleSavePhrase = (msg: Message) => {
+    const cleanLt = msg.textLt.trim();
+    if (!cleanLt) return;
+    const phraseId = makePhraseId(cleanLt);
+    sounds.playClick();
+    if (savedPhraseIds.has(phraseId)) {
+      setSavedPhrases(removeSavedPhrase(phraseId, user?.uid));
+    } else {
+      setSavedPhrases(
+        savePhrase(
+          {
+            lt: cleanLt,
+            en: msg.textEn || '',
+            note: `Saved from Aistė (${currentScenario.title.replace(/^✨\s*/, '')})`,
+          },
+          user?.uid
+        )
+      );
+    }
+  };
 
   // Audio Playout
   const handlePlayAudio = (msgId: string, text: string, slowOverride?: boolean) => {
@@ -637,25 +705,52 @@ export default function TutorPage() {
     }
   };
 
+  const getTutorAuthHeaders = async (): Promise<Record<string, string>> => {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (user) {
+      try {
+        const token = await user.getIdToken();
+        if (token) headers.Authorization = `Bearer ${token}`;
+      } catch {
+        // Proceed without token; server will enforce auth if configured
+      }
+    }
+    return headers;
+  };
+
   // Initialize custom scenario via API with long-term memory
   const initCustomScenario = async (topic: string, role: string) => {
     setLoading(true);
     setShowEnglishMap({});
     try {
       const memoryPrompt = formatTutorMemoryPrompt(getTutorMemory());
+      const headers = await getTutorAuthHeaders();
       const res = await fetch('/api/tutor', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           scenario: 'custom',
           customTopic: topic,
           customRole: role,
           isInitial: true,
           learnerMemory: memoryPrompt,
+          completedModuleIds,
         }),
       });
 
       const data = await res.json();
+      if (res.status === 401) {
+        setMessages([
+          {
+            id: createMessageId('init-custom-auth'),
+            role: 'assistant',
+            textLt: data.reply || 'Prašome prisijungti, kad galėtumėte kalbėtis su Aiste.',
+            textEn: data.translation || 'Please sign in to chat with Aistė.',
+            timestamp: getCurrentTimestamp(),
+          },
+        ]);
+        return;
+      }
       const reply = data.reply || data.replyLithuanian || '';
       const translation = data.translation || data.replyEnglish || '';
       const assistantMsg: Message = {
@@ -724,6 +819,7 @@ export default function TutorPage() {
     setMessages([initialMsg]);
     setSuggestions(target.initialSuggestions);
     setShowEnglishMap({});
+    setShowMissionRecap(false);
     recordNewSession(target.title);
 
     // Create and save new session for selected scenario
@@ -782,6 +878,7 @@ export default function TutorPage() {
     setMessages(freshMsgs);
     setSuggestions(freshSuggs);
     setShowEnglishMap({});
+    setShowMissionRecap(false);
     setInputText('');
     setScenario('free-chat');
 
@@ -800,6 +897,7 @@ export default function TutorPage() {
     setMessages(restoredMsgs);
     setSuggestions(restoredSuggs);
     setShowEnglishMap({});
+    setShowMissionRecap(false);
     setIsHistoryDrawerOpen(false);
   };
 
@@ -807,6 +905,9 @@ export default function TutorPage() {
   const handleDeleteSession = (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
     deleteSession(id);
+    if (user?.uid) {
+      void deleteSessionFromCloud(user.uid, id);
+    }
     const updated = getSessions();
     setSessionsList(updated);
 
@@ -935,10 +1036,11 @@ export default function TutorPage() {
       }));
 
       const memoryPrompt = formatTutorMemoryPrompt(getTutorMemory());
+      const headers = await getTutorAuthHeaders();
 
       const res = await fetch('/api/tutor', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           message: text,
           history: historyPayload,
@@ -946,10 +1048,23 @@ export default function TutorPage() {
           customTopic,
           customRole,
           learnerMemory: memoryPrompt,
+          completedModuleIds,
         }),
       });
 
       const data = await res.json();
+
+      if (res.status === 401) {
+        const authMsg: Message = {
+          id: createMessageId('ast-auth'),
+          role: 'assistant',
+          textLt: data.reply || 'Prašome prisijungti, kad galėtumėte kalbėtis su Aiste.',
+          textEn: data.translation || 'Please sign in to chat with Aistė.',
+          timestamp: getCurrentTimestamp(),
+        };
+        setMessages([...newHistory, authMsg]);
+        return;
+      }
 
       const reply = data.reply || data.replyLithuanian || '';
       const translation = data.translation || data.replyEnglish || '';
@@ -976,13 +1091,17 @@ export default function TutorPage() {
 
       // Save complete session with assistant reply and suggestions
       const sessionForSave = currentSessionId ? getSession(currentSessionId) : null;
-      saveSession({
+      const completedSession: TutorSession = {
         id: currentSessionId,
         title: sessionForSave?.title || sessionTitle,
         createdAt: sessionForSave?.createdAt || latestStoredSession?.createdAt || activeSession.createdAt || getTimestampNow(),
         updatedAt: getTimestampNow(),
         messages: convertToTutorMessages(finalMessages, normalizedSuggestions),
-      });
+      };
+      saveSession(completedSession);
+      if (user?.uid) {
+        void saveSessionToCloud(user.uid, completedSession);
+      }
       setSessionsList(getSessions());
 
       // Automatically speak the response if autoSpeak is on
@@ -995,15 +1114,30 @@ export default function TutorPage() {
         const updated = addLearnerFact(data.extractedFact);
         setMemory(updated);
         setLearnedFactToast(data.extractedFact);
+        if (user?.uid) void syncTutorMemoryToCloud(user.uid, updated);
       }
       if (data.extractedName) {
         const updated = setLearnerName(data.extractedName);
         setMemory(updated);
         setEditingLearnerName(updated.learnerName || '');
+        if (user?.uid) void syncTutorMemoryToCloud(user.uid, updated);
       }
 
       // Reward XP & track voice drill progress for active AI tutor practice!
       recordVoiceDrill(5, `tutor_${scenario}`);
+
+      // Trigger 5-turn scenario mission completion bonus once per session
+      const completedUserTurns = finalMessages.filter((m) => m.role === 'user').length;
+      if (
+        completedUserTurns >= 5 &&
+        scenario !== 'nsa-exam-a1' &&
+        scenario !== 'nsa-exam-a2' &&
+        !missionAwardedSessionsRef.current.has(currentSessionId)
+      ) {
+        missionAwardedSessionsRef.current.add(currentSessionId);
+        recordVoiceDrill(25, `tutor_mission_${scenario}`);
+        setShowMissionRecap(true);
+      }
     } catch (err) {
       console.error('Error fetching tutor response:', err);
     } finally {
@@ -1056,13 +1190,17 @@ export default function TutorPage() {
               : userText
             : stored?.title || 'Live Call with Aistė';
 
-        saveSession({
+        const updatedLiveSession: TutorSession = {
           id: currentSessionId,
           title: sessionTitle,
           createdAt: stored?.createdAt || getTimestampNow(),
           updatedAt: getTimestampNow(),
           messages: convertToTutorMessages(next),
-        });
+        };
+        saveSession(updatedLiveSession);
+        if (user?.uid) {
+          void saveSessionToCloud(user.uid, updatedLiveSession);
+        }
         setSessionsList(getSessions());
       }
       return next;
@@ -1084,12 +1222,14 @@ export default function TutorPage() {
     const updated = { ...memory, facts: updatedFacts };
     saveTutorMemory(updated);
     setMemory(updated);
+    if (user?.uid) void syncTutorMemoryToCloud(user.uid, updated);
   };
 
   // Save student name from memory modal
   const handleSaveLearnerName = () => {
     const updated = setLearnerName(editingLearnerName);
     setMemory(updated);
+    if (user?.uid) void syncTutorMemoryToCloud(user.uid, updated);
   };
 
   // Clear memory
@@ -1098,6 +1238,7 @@ export default function TutorPage() {
       const reset = clearTutorMemory();
       setMemory(reset);
       setEditingLearnerName('');
+      if (user?.uid) void syncTutorMemoryToCloud(user.uid, reset);
     }
   };
 
@@ -1117,7 +1258,11 @@ export default function TutorPage() {
     return matchTitle || matchMessages;
   });
 
-  const sessionPoints = messages.filter((m) => m.role === 'user').length * 10;
+  const userTurnCount = messages.filter((m) => m.role === 'user').length;
+  const sessionPoints = userTurnCount * 10;
+  const MISSION_TARGET = 5;
+  const missionTurns = Math.min(userTurnCount, MISSION_TARGET);
+  const sessionGrammarTipsCount = messages.filter((m) => m.role === 'assistant' && Boolean(m.tip)).length;
   const activeScenarioLabel =
     scenario === 'custom'
       ? customTopic.split('(')[0].trim()
@@ -1479,6 +1624,32 @@ export default function TutorPage() {
         </div>
       )}
 
+      {/* 5-Turn Mission Progress Strip (for standard & custom conversations) */}
+      {scenario !== 'nsa-exam-a1' && scenario !== 'nsa-exam-a2' && (
+        <div className="shrink-0 px-3 sm:px-4 py-1.5 bg-white/90 border-b border-slate-200/70 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-[11px] font-semibold text-slate-500 truncate">
+              Session mission
+            </span>
+            <span
+              className={`text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-full border ${
+                missionTurns >= MISSION_TARGET
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-slate-50 text-slate-700 border-slate-200'
+              }`}
+            >
+              {missionTurns}/{MISSION_TARGET} turns
+            </span>
+          </div>
+          <div className="flex-1 max-w-[160px] h-1.5 rounded-full bg-slate-100 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-emerald-600 transition-all duration-300"
+              style={{ width: `${(missionTurns / MISSION_TARGET) * 100}%` }}
+            />
+          </div>
+        </div>
+      )}
+
       {/* 2. Main Chat Messages Flow */}
       <div className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-4 py-3 space-y-3.5 scroll-smooth">
         {(scenario === 'nsa-exam-a1' || scenario === 'nsa-exam-a2') && (
@@ -1589,7 +1760,7 @@ export default function TutorPage() {
                         <div />
                       )}
 
-                      {/* Right: Action buttons (Audio & Hint) */}
+                      {/* Right: Action buttons (Normal Audio, Slow 0.75x Audio, Save Phrase & Hint) */}
                       <div className="flex items-center gap-1.5 shrink-0">
                         <button
                           type="button"
@@ -1599,9 +1770,43 @@ export default function TutorPage() {
                             isPlayingThis ? 'ring-2 ring-emerald-300 animate-pulse bg-emerald-100 text-emerald-700' : ''
                           }`}
                           title="Play pronunciation"
+                          aria-label="Play pronunciation"
                         >
                           <Volume2 className="w-3.5 h-3.5" />
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => handlePlayAudio(msg.id, msg.textLt, true)}
+                          disabled={isPlayingThis}
+                          className="h-7 px-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-bold tabular-nums flex items-center justify-center transition active:scale-95 cursor-pointer"
+                          title="Play slowly (0.75×)"
+                          aria-label="Play slowly"
+                        >
+                          0.75×
+                        </button>
+                        {msg.textLt && (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleSavePhrase(msg)}
+                            className={`w-7 h-7 rounded-lg flex items-center justify-center transition active:scale-95 cursor-pointer ${
+                              savedPhraseIds.has(makePhraseId(msg.textLt))
+                                ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
+                                : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
+                            }`}
+                            title={
+                              savedPhraseIds.has(makePhraseId(msg.textLt))
+                                ? 'Saved to Practice flashcards'
+                                : 'Save phrase to Practice flashcards'
+                            }
+                            aria-label="Save phrase to Practice"
+                          >
+                            {savedPhraseIds.has(makePhraseId(msg.textLt)) ? (
+                              <BookmarkCheck className="w-3.5 h-3.5" />
+                            ) : (
+                              <Bookmark className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        )}
                         {msg.tip && (
                           <button
                             type="button"
@@ -1612,6 +1817,7 @@ export default function TutorPage() {
                                 : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
                             }`}
                             title="Toggle grammar hint"
+                            aria-label="Toggle grammar hint"
                           >
                             <Lightbulb className="w-3.5 h-3.5" />
                           </button>
@@ -1640,6 +1846,53 @@ export default function TutorPage() {
             </div>
           );
         })}
+
+        {/* 5-Turn Mission Complete Recap Card */}
+        {showMissionRecap && userTurnCount >= MISSION_TARGET && (
+          <div className="rounded-2xl bg-white border border-emerald-200/90 p-4 shadow-xs animate-in fade-in">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold text-slate-900 tracking-tight">
+                    Session mission complete (+25 XP)
+                  </h4>
+                  <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                    {userTurnCount} turns completed • {sessionGrammarTipsCount}{' '}
+                    {sessionGrammarTipsCount === 1 ? 'grammar tip' : 'grammar tips'} •{' '}
+                    {savedPhrases.length} saved {savedPhrases.length === 1 ? 'phrase' : 'phrases'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowMissionRecap(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+                aria-label="Dismiss recap"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2">
+              <Link
+                href="/practice?tab=vocab_drills"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition"
+              >
+                <BookmarkCheck className="w-3.5 h-3.5" />
+                <span>Practice saved phrases</span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => setShowMissionRecap(false)}
+                className="inline-flex items-center justify-center min-h-[36px] px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer"
+              >
+                Keep chatting
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Loading indicator */}
         {loading && (
@@ -1686,9 +1939,14 @@ export default function TutorPage() {
                   type="button"
                   onClick={() => handleSendMessage(s.lt)}
                   title={s.en ? `"${s.en}" (Tap to reply)` : 'Tap to reply'}
-                  className="whitespace-nowrap shrink-0 bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 text-slate-700 hover:text-emerald-800 text-xs font-semibold px-3 py-1.5 rounded-full shadow-2xs transition active:scale-95 cursor-pointer"
+                  className="whitespace-nowrap shrink-0 bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 text-slate-800 hover:text-emerald-900 px-3 py-1.5 rounded-2xl shadow-2xs transition active:scale-95 cursor-pointer text-left flex flex-col leading-tight"
                 >
-                  {s.lt}
+                  <span className="text-xs font-semibold">{s.lt}</span>
+                  {s.en && (
+                    <span className="text-[10px] font-medium text-slate-400 mt-0.5">
+                      {s.en}
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
