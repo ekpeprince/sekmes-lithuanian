@@ -34,6 +34,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useGame } from '@/context/GameContext';
 import { sounds, fetchCachedTtsBlob } from '@/lib/audio';
 import { haptics } from '@/lib/haptics';
+import { logEvent } from '@/lib/telemetry';
 
 interface NsaModuleRunnerProps {
   module: NsaModule;
@@ -148,6 +149,67 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
   );
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const lessonStartMsRef = useRef<number>(Date.now());
+  const lessonCompletedRef = useRef<boolean>(false);
+  const lessonAbandonedRef = useRef<boolean>(false);
+  const latestProgressRef = useRef<{
+    exerciseIndex: number;
+    exerciseType: string;
+    grammarTopic: string;
+  }>({
+    exerciseIndex: 0,
+    exerciseType: node.exercises[0]?.type || 'unknown',
+    grammarTopic: node.exercises[0]?.grammarTopic || '',
+  });
+
+  const emitLessonAbandon = () => {
+    if (lessonCompletedRef.current || lessonAbandonedRef.current) return;
+    lessonAbandonedRef.current = true;
+    const latest = latestProgressRef.current;
+    void logEvent({
+      eventType: 'LESSON_ABANDON',
+      metadata: {
+        moduleId: module.id,
+        nodeId: node.id,
+        nodeType: node.nodeType,
+        cefr: module.cefr,
+        exerciseIndex: latest.exerciseIndex,
+        totalExercises: node.exercises.length,
+        exerciseType: latest.exerciseType,
+        grammarTopic: latest.grammarTopic,
+        elapsedMs: Math.max(0, Date.now() - lessonStartMsRef.current),
+      },
+    });
+  };
+
+  useEffect(() => {
+    lessonStartMsRef.current = Date.now();
+    lessonCompletedRef.current = false;
+    lessonAbandonedRef.current = false;
+    void logEvent({
+      eventType: 'LESSON_START',
+      metadata: {
+        moduleId: module.id,
+        nodeId: node.id,
+        nodeType: node.nodeType,
+        cefr: module.cefr,
+        totalExercises: node.exercises.length,
+      },
+    });
+    return () => {
+      emitLessonAbandon();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [module.id, node.id]);
+
+  useEffect(() => {
+    const cur = node.exercises[currentIdx];
+    latestProgressRef.current = {
+      exerciseIndex: currentIdx,
+      exerciseType: cur?.type || 'unknown',
+      grammarTopic: cur?.grammarTopic || '',
+    };
+  }, [currentIdx, node.exercises]);
 
   useEffect(() => {
     setAudioError(null);
@@ -352,6 +414,20 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
     setIsCorrect(evaluation.isCorrect);
     setDiacriticMismatch(evaluation.diacriticMismatch);
 
+    void logEvent({
+      eventType: 'EXERCISE_ANSWER',
+      metadata: {
+        moduleId: module.id,
+        nodeId: node.id,
+        cefr: module.cefr,
+        exerciseId: exercise.id,
+        exerciseType: exercise.type,
+        grammarTopic: exercise.grammarTopic,
+        isCorrect: evaluation.isCorrect,
+        diacriticMismatch: evaluation.diacriticMismatch,
+      },
+    });
+
     if (evaluation.isCorrect) {
       setCorrectCount((prev) => prev + 1);
       const nextStreak = comboStreak + 1;
@@ -457,6 +533,23 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
       setSubmitted(true);
       setIsCorrect(graded.passed);
       setFinalScoreOverride(graded.overallScore);
+
+      void logEvent({
+        eventType: 'EXERCISE_ANSWER',
+        metadata: {
+          moduleId: module.id,
+          nodeId: node.id,
+          cefr: module.cefr,
+          exerciseId: exercise.id,
+          exerciseType: 'writing',
+          grammarTopic: exercise.grammarTopic,
+          isCorrect: graded.passed,
+          score: graded.overallScore,
+          errorTypes: Array.isArray(graded.errors)
+            ? graded.errors.map((e) => e.type).filter(Boolean)
+            : [],
+        },
+      });
     } catch (err) {
       console.error('[GRADE_WRITING_CLIENT_ERROR]:', err);
       const isTimeout = err instanceof Error && err.name === 'AbortError';
@@ -543,6 +636,19 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
         if (user?.uid) {
           setGuestResultSaved(true);
         }
+        lessonCompletedRef.current = true;
+        void logEvent({
+          eventType: 'LESSON_COMPLETE',
+          metadata: {
+            moduleId: module.id,
+            nodeId: node.id,
+            nodeType: node.nodeType,
+            cefr: module.cefr,
+            score,
+            passed,
+            elapsedMs: Math.max(0, Date.now() - lessonStartMsRef.current),
+          },
+        });
         setFinished(true);
       } catch (err) {
         console.error('[NODE_FINISH_SAVE_ERROR]:', err);
@@ -557,6 +663,9 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
   };
 
   const handleRetry = () => {
+    lessonStartMsRef.current = Date.now();
+    lessonCompletedRef.current = false;
+    lessonAbandonedRef.current = false;
     setCurrentIdx(0);
     setSelectedOption('');
     setTypedAnswer('');
@@ -677,7 +786,10 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
             )}
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => {
+                emitLessonAbandon();
+                onClose();
+              }}
               aria-label="Close lesson"
               className="min-h-[44px] min-w-[44px] -mr-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 inline-flex items-center justify-center transition-colors duration-150 cursor-pointer"
             >

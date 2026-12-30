@@ -1,4 +1,5 @@
 import { haptics } from './haptics';
+import { logEvent } from './telemetry';
 
 // Web Audio API Synthesizer & Speech Synthesis for Lithuanian pronunciation
 
@@ -268,6 +269,69 @@ const MAX_MEMORY_TTS_BLOBS = 100;
 const ttsMemoryCache = new Map<string, Blob>();
 const ttsInFlightRequests = new Map<string, Promise<Blob>>();
 
+const TTS_METRIC_FLUSH_INTERVAL = 10;
+const ttsMetrics = {
+  memoryHits: 0,
+  cacheApiHits: 0,
+  dedupedHits: 0,
+  networkHits: 0,
+  networkErrors: 0,
+  totalPlays: 0,
+};
+let ttsVisibilityListenerBound = false;
+
+function flushTtsMetrics(): void {
+  const total =
+    ttsMetrics.memoryHits +
+    ttsMetrics.cacheApiHits +
+    ttsMetrics.dedupedHits +
+    ttsMetrics.networkHits +
+    ttsMetrics.networkErrors;
+  if (total === 0) return;
+
+  const snapshot = {
+    memoryHits: ttsMetrics.memoryHits,
+    cacheApiHits: ttsMetrics.cacheApiHits,
+    dedupedHits: ttsMetrics.dedupedHits,
+    networkHits: ttsMetrics.networkHits,
+    networkErrors: ttsMetrics.networkErrors,
+    totalPlays: ttsMetrics.totalPlays,
+  };
+
+  ttsMetrics.memoryHits = 0;
+  ttsMetrics.cacheApiHits = 0;
+  ttsMetrics.dedupedHits = 0;
+  ttsMetrics.networkHits = 0;
+  ttsMetrics.networkErrors = 0;
+  ttsMetrics.totalPlays = 0;
+
+  void logEvent({
+    eventType: 'TTS_CACHE_METRIC',
+    metadata: snapshot,
+  });
+}
+
+function recordTtsMetric(
+  kind: 'memoryHits' | 'cacheApiHits' | 'dedupedHits' | 'networkHits' | 'networkErrors'
+): void {
+  if (typeof window === 'undefined') return;
+  if (!ttsVisibilityListenerBound && typeof document !== 'undefined') {
+    ttsVisibilityListenerBound = true;
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        flushTtsMetrics();
+      }
+    });
+  }
+
+  ttsMetrics[kind] += 1;
+  ttsMetrics.totalPlays += 1;
+
+  if (ttsMetrics.totalPlays >= TTS_METRIC_FLUSH_INTERVAL) {
+    flushTtsMetrics();
+  }
+}
+
 export interface TtsCacheOptions {
   voice?: string;
   speed?: string | number;
@@ -316,7 +380,10 @@ export async function fetchCachedTtsBlob(
 
   // 1. Instant in-memory cache hit
   const memHit = ttsMemoryCache.get(cacheUrl);
-  if (memHit) return memHit;
+  if (memHit) {
+    recordTtsMetric('memoryHits');
+    return memHit;
+  }
 
   // 2. Persistent Cache API hit (aligned with offlineAudio.ts)
   if (typeof window !== 'undefined' && 'caches' in window) {
@@ -328,6 +395,7 @@ export async function fetchCachedTtsBlob(
         if (contentType.startsWith('audio/')) {
           const blob = await cachedResp.blob();
           storeMemoryTtsBlob(cacheUrl, blob);
+          recordTtsMetric('cacheApiHits');
           return blob;
         }
       }
@@ -339,38 +407,45 @@ export async function fetchCachedTtsBlob(
   // 3. In-flight deduplication for concurrent taps on the same clip
   const existing = ttsInFlightRequests.get(cacheUrl);
   if (existing) {
+    recordTtsMetric('dedupedHits');
     return existing;
   }
 
   const requestPromise = (async (): Promise<Blob> => {
-    const res = await fetch(cacheUrl, {
-      method: 'GET',
-      signal: options?.signal,
-    });
+    try {
+      const res = await fetch(cacheUrl, {
+        method: 'GET',
+        signal: options?.signal,
+      });
 
-    if (!res.ok || res.status !== 200) {
-      throw new Error(`TTS request failed with HTTP ${res.status}`);
-    }
-
-    const contentType = res.headers.get('content-type') || '';
-    if (!contentType.startsWith('audio/')) {
-      throw new Error('TTS returned non-audio content');
-    }
-
-    const responseForCache = res.clone();
-    const blob = await res.blob();
-    storeMemoryTtsBlob(cacheUrl, blob);
-
-    if (typeof window !== 'undefined' && 'caches' in window) {
-      try {
-        const cache = await caches.open(TTS_AUDIO_CACHE_NAME);
-        await cache.put(cacheUrl, responseForCache);
-      } catch {
-        // Ignore quota or Cache API storage errors
+      if (!res.ok || res.status !== 200) {
+        throw new Error(`TTS request failed with HTTP ${res.status}`);
       }
-    }
 
-    return blob;
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.startsWith('audio/')) {
+        throw new Error('TTS returned non-audio content');
+      }
+
+      const responseForCache = res.clone();
+      const blob = await res.blob();
+      storeMemoryTtsBlob(cacheUrl, blob);
+      recordTtsMetric('networkHits');
+
+      if (typeof window !== 'undefined' && 'caches' in window) {
+        try {
+          const cache = await caches.open(TTS_AUDIO_CACHE_NAME);
+          await cache.put(cacheUrl, responseForCache);
+        } catch {
+          // Ignore quota or Cache API storage errors
+        }
+      }
+
+      return blob;
+    } catch (err) {
+      recordTtsMetric('networkErrors');
+      throw err;
+    }
   })();
 
   ttsInFlightRequests.set(cacheUrl, requestPromise);

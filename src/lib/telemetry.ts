@@ -6,10 +6,12 @@ export type TelemetryEventType =
   | 'PAGE_VIEW'
   | 'LESSON_START'
   | 'LESSON_COMPLETE'
+  | 'LESSON_ABANDON'
   | 'PRONUNCIATION_CLICK'
   | 'PRONUNCIATION_SUCCESS'
   | 'WHATSAPP_LEAD_CLICK'
-  | 'EXERCISE_ANSWER';
+  | 'EXERCISE_ANSWER'
+  | 'TTS_CACHE_METRIC';
 
 export interface LogEventParams {
   eventType: TelemetryEventType;
