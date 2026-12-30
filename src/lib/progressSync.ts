@@ -79,6 +79,7 @@ export async function saveProgressToCloud(
           ? progress.mistakesBank.slice(0, 50)
           : [],
       },
+      lastActiveDate: progress.lastActiveDate,
       updatedAt: serverTimestamp(),
     };
 

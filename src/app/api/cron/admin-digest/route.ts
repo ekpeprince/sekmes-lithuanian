@@ -109,7 +109,8 @@ export async function GET(request: NextRequest) {
     const totalUsers = usersSnap.size;
     let activeLast24h = 0;
     for (const docSnap of usersSnap.docs) {
-      const lastActiveDate = docSnap.data().lastActiveDate;
+      const data = docSnap.data();
+      const lastActiveDate = data.lastActiveDate || data.progress?.lastActiveDate;
       if (lastActiveDate === todayUtc || lastActiveDate === yesterdayUtc) {
         activeLast24h += 1;
       }
