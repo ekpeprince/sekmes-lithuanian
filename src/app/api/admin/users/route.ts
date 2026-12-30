@@ -178,6 +178,7 @@ export async function GET(request: NextRequest) {
             : typeof nested.lastActiveDate === 'string'
             ? nested.lastActiveDate
             : null,
+        fcmTokenCount: Array.isArray(d.fcmTokens) ? d.fcmTokens.length : 0,
       };
     });
 

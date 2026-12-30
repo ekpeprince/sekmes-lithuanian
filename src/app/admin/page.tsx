@@ -35,8 +35,12 @@ import {
   X,
   Copy,
   Check,
+  Bell,
+  BellOff,
+  Flame,
 } from 'lucide-react';
 import { auth, db } from '@/lib/firebase';
+import { getLocalDateString } from '@/lib/storage';
 
 type AdminTab = 'users' | 'telemetry' | 'flags' | 'audit' | 'blog';
 
@@ -51,6 +55,7 @@ interface AdminUserRow {
   streak: number;
   leagueTier: string;
   lastActiveDate: string | null;
+  fcmTokenCount: number;
 }
 
 interface AdminUserDetail extends AdminUserRow {
@@ -158,6 +163,7 @@ export default function AdminPage() {
   // Users tab state
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [userSearch, setUserSearch] = useState('');
+  const [streakRiskOnly, setStreakRiskOnly] = useState(false);
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [selectedUser, setSelectedUser] = useState<AdminUserDetail | null>(null);
   const [loadingUserDetail, setLoadingUserDetail] = useState(false);
@@ -672,7 +678,16 @@ export default function AdminPage() {
         )}
 
         {/* TAB 1: USERS & READ-ONLY PROGRESS */}
-        {activeTab === 'users' && (
+        {activeTab === 'users' && (() => {
+          const todayStr = getLocalDateString();
+          const isStreakAtRisk = (u: AdminUserRow) =>
+            u.streak > 0 && u.lastActiveDate !== todayStr;
+          const streakRiskCount = users.filter(isStreakAtRisk).length;
+          const displayedUsers = streakRiskOnly
+            ? users.filter(isStreakAtRisk)
+            : users;
+
+          return (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <section className="lg:col-span-2 bg-white border border-slate-200/80 rounded-2xl overflow-hidden">
               <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row gap-2">
@@ -700,14 +715,29 @@ export default function AdminPage() {
                     Search
                   </button>
                 </form>
-                <button
-                  type="button"
-                  onClick={() => void loadUsers(userSearch)}
-                  className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${loadingUsers ? 'animate-spin' : ''}`} />
-                  <span>Refresh</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setStreakRiskOnly((prev) => !prev)}
+                    aria-pressed={streakRiskOnly}
+                    className={`min-h-[44px] px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer tabular-nums ${
+                      streakRiskOnly
+                        ? 'bg-amber-50 border-amber-300 text-amber-900'
+                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <Flame className={`w-3.5 h-3.5 ${streakRiskOnly ? 'text-amber-600' : 'text-slate-400'}`} />
+                    <span>Streak Risk ({streakRiskCount})</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void loadUsers(userSearch)}
+                    className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${loadingUsers ? 'animate-spin' : ''}`} />
+                    <span>Refresh</span>
+                  </button>
+                </div>
               </div>
 
               <div className="overflow-x-auto">
@@ -716,45 +746,80 @@ export default function AdminPage() {
                     <tr>
                       <th className="px-4 py-3 font-semibold">User</th>
                       <th className="px-4 py-3 font-semibold">XP / Streak</th>
+                      <th className="px-4 py-3 font-semibold">Last Active</th>
+                      <th className="px-4 py-3 font-semibold">FCM</th>
                       <th className="px-4 py-3 font-semibold">League</th>
                       <th className="px-4 py-3 font-semibold">Status</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {users.map((u) => (
-                      <tr
-                        key={u.uid}
-                        onClick={() => void loadUserDetail(u.uid)}
-                        className={`hover:bg-slate-50 cursor-pointer transition-colors ${
-                          selectedUser?.uid === u.uid ? 'bg-emerald-50/40' : ''
-                        }`}
-                      >
-                        <td className="px-4 py-3">
-                          <div className="font-semibold text-slate-900">{u.displayName}</div>
-                          <div className="text-[11px] text-slate-500">{u.email || u.uid}</div>
-                        </td>
-                        <td className="px-4 py-3 tabular-nums">
-                          <span className="font-semibold text-slate-900">{u.xpBalance} XP</span>
-                          <span className="text-slate-400"> · {u.streak}d</span>
-                        </td>
-                        <td className="px-4 py-3 text-slate-700">{u.leagueTier}</td>
-                        <td className="px-4 py-3">
-                          <span
-                            className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                              u.disabled
-                                ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                                : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            }`}
-                          >
-                            {u.disabled ? 'Blocked' : 'Active'}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                    {!loadingUsers && users.length === 0 && (
+                    {displayedUsers.map((u) => {
+                      const atRisk = isStreakAtRisk(u);
+                      const hasFcm = (u.fcmTokenCount || 0) > 0;
+                      return (
+                        <tr
+                          key={u.uid}
+                          onClick={() => void loadUserDetail(u.uid)}
+                          className={`hover:bg-slate-50 cursor-pointer transition-colors ${
+                            selectedUser?.uid === u.uid ? 'bg-emerald-50/40' : ''
+                          }`}
+                        >
+                          <td className="px-4 py-3">
+                            <div className="font-semibold text-slate-900">{u.displayName}</div>
+                            <div className="text-[11px] text-slate-500">{u.email || u.uid}</div>
+                          </td>
+                          <td className="px-4 py-3 tabular-nums">
+                            <span className="font-semibold text-slate-900">{u.xpBalance} XP</span>
+                            <span className="text-slate-400"> · {u.streak}d</span>
+                          </td>
+                          <td className="px-4 py-3 tabular-nums whitespace-nowrap">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-slate-700">{u.lastActiveDate || '—'}</span>
+                              {atRisk && (
+                                <span className="inline-flex px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                                  At risk
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 tabular-nums whitespace-nowrap">
+                            {hasFcm ? (
+                              <span
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                title={`${u.fcmTokenCount} registered push device(s)`}
+                              >
+                                <Bell className="w-3 h-3" />
+                                <span>{u.fcmTokenCount}</span>
+                              </span>
+                            ) : (
+                              <span
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-50 text-slate-500 border border-slate-200"
+                                title="No FCM push token registered"
+                              >
+                                <BellOff className="w-3 h-3" />
+                                <span>Off</span>
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-slate-700">{u.leagueTier}</td>
+                          <td className="px-4 py-3">
+                            <span
+                              className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                                u.disabled
+                                  ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                  : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              }`}
+                            >
+                              {u.disabled ? 'Blocked' : 'Active'}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {!loadingUsers && displayedUsers.length === 0 && (
                       <tr>
-                        <td colSpan={4} className="px-4 py-8 text-center text-slate-400">
-                          No users found.
+                        <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
+                          {streakRiskOnly ? 'No users currently at streak risk.' : 'No users found.'}
                         </td>
                       </tr>
                     )}
@@ -895,7 +960,8 @@ export default function AdminPage() {
               )}
             </aside>
           </div>
-        )}
+          );
+        })()}
 
         {/* TAB 2: TELEMETRY & DROP-OFFS */}
         {activeTab === 'telemetry' && (
