@@ -14,6 +14,32 @@ const TTS_RATE_LIMIT_WINDOW_MS = 60_000;
 const TTS_MAX_UNCACHED_PER_WINDOW = 30;
 const ttsIpHistory = new Map<string, number[]>();
 
+function isUpstreamQuotaError(error: unknown): boolean {
+  const errObj = error as { status?: number; code?: number; message?: string } | null;
+  if (errObj?.status === 429 || errObj?.code === 429) return true;
+  const msg = (errObj?.message || String(error || '')).toLowerCase();
+  return (
+    msg.includes('429') ||
+    msg.includes('resource_exhausted') ||
+    msg.includes('too many requests') ||
+    msg.includes('quota')
+  );
+}
+
+function extractRetryAfterSeconds(error: unknown, fallback = 15): number {
+  const errObj = error as { message?: string; details?: unknown } | null;
+  const raw = `${errObj?.message || ''} ${
+    errObj?.details ? JSON.stringify(errObj.details) : ''
+  }`;
+  const retryDelayMatch = raw.match(/retryDelay["']?\s*[:=]\s*["']?(\d+(?:\.\d+)?)s/i);
+  const retryInMatch = raw.match(/retry\s+in\s+(\d+(?:\.\d+)?)\s*s/i);
+  const matched = retryDelayMatch?.[1] || retryInMatch?.[1];
+  if (!matched) return fallback;
+  const parsed = Math.ceil(Number(matched));
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.max(5, Math.min(120, parsed));
+}
+
 function isTtsRateLimited(ip: string): boolean {
   const now = Date.now();
   const timestamps = ttsIpHistory.get(ip) || [];
@@ -136,7 +162,13 @@ async function handleTtsRequest(rawText: string, request: NextRequest, isGet: bo
     if (isTtsRateLimited(ip)) {
       return Response.json(
         { error: 'Too many audio requests. Please wait a moment and try again.' },
-        { status: 429 }
+        {
+          status: 429,
+          headers: {
+            'Retry-After': '15',
+            'Cache-Control': 'no-store',
+          },
+        }
       );
     }
   }
@@ -146,10 +178,12 @@ async function handleTtsRequest(rawText: string, request: NextRequest, isGet: bo
     const headers: Record<string, string> = {
       'Content-Type': 'audio/wav',
       'Cache-Control': isGet
-        ? 'public, max-age=86400, s-maxage=2592000, stale-while-revalidate=604800'
+        ? 'public, max-age=604800, s-maxage=2592000, stale-while-revalidate=604800, immutable'
         : 'public, max-age=86400, stale-while-revalidate=604800',
     };
     if (isGet) {
+      headers['CDN-Cache-Control'] =
+        'public, s-maxage=2592000, stale-while-revalidate=604800';
       headers['Vercel-CDN-Cache-Control'] =
         'public, s-maxage=2592000, stale-while-revalidate=604800';
     }
@@ -159,14 +193,34 @@ async function handleTtsRequest(rawText: string, request: NextRequest, isGet: bo
     });
   } catch (error) {
     const isTimeout = error instanceof Error && error.name === 'AbortError';
+    const isQuota = !isTimeout && isUpstreamQuotaError(error);
     console.error('[AISTE_TTS_ERROR]:', {
       model: TTS_MODEL,
       isTimeout,
+      isQuota,
       message: error instanceof Error ? error.message : String(error),
     });
+    if (isQuota) {
+      const retryAfter = extractRetryAfterSeconds(error, 15);
+      return Response.json(
+        { error: 'Voice service is busy. Please try again shortly.' },
+        {
+          status: 429,
+          headers: {
+            'Retry-After': String(retryAfter),
+            'Cache-Control': 'no-store',
+          },
+        }
+      );
+    }
     return new Response(
       isTimeout ? 'Aistė voice synthesis timed out' : 'Aistė voice synthesis failed',
-      { status: isTimeout ? 504 : 500 }
+      {
+        status: isTimeout ? 504 : 500,
+        headers: {
+          'Cache-Control': 'no-store',
+        },
+      }
     );
   }
 }

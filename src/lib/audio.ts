@@ -5,6 +5,8 @@ import { haptics } from './haptics';
 class SoundManager {
   private ctx: AudioContext | null = null;
   private soundEnabled: boolean = true;
+  private currentObjectUrl: string | null = null;
+  private speakSeq: number = 0;
 
   private getAudioContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -199,40 +201,183 @@ class SoundManager {
     }
 
     // Stop any previous speech playback
+    this.speakSeq += 1;
+    const seq = this.speakSeq;
     if (this.currentAudio) {
       this.currentAudio.pause();
       this.currentAudio.currentTime = 0;
       this.currentAudio = null;
     }
-
-    try {
-      const isSlow = typeof optionsOrOnEnd === 'object' && Boolean(optionsOrOnEnd?.slow);
-      const audio = new Audio(`/api/tts?text=${encodeURIComponent(cleanText)}&v=6`);
-      audio.preservesPitch = true;
-      (audio as HTMLAudioElement & { webkitPreservesPitch?: boolean }).webkitPreservesPitch = true;
-      audio.playbackRate = isSlow ? 0.8 : 1.1;
-      this.currentAudio = audio;
-
-      audio.onended = () => {
-        this.currentAudio = null;
-        if (onEnd) onEnd();
-      };
-
-      audio.onerror = (e) => {
-        console.error('Audio playback error:', e);
-        this.currentAudio = null;
-        if (onEnd) onEnd();
-      };
-
-      audio.play().catch((err) => {
-        console.error('Audio play failed:', err);
-        this.currentAudio = null;
-        if (onEnd) onEnd();
-      });
-    } catch (err) {
-      console.error('Audio initialization failed:', err);
-      if (onEnd) onEnd();
+    if (this.currentObjectUrl) {
+      URL.revokeObjectURL(this.currentObjectUrl);
+      this.currentObjectUrl = null;
     }
+
+    const isSlow = typeof optionsOrOnEnd === 'object' && Boolean(optionsOrOnEnd?.slow);
+    const voiceParam = this.voiceGender !== 'female' ? this.voiceGender : undefined;
+
+    void fetchCachedTtsBlob(cleanText, { voice: voiceParam })
+      .then((blob) => {
+        if (seq !== this.speakSeq) return;
+        const objectUrl = URL.createObjectURL(blob);
+        this.currentObjectUrl = objectUrl;
+        const audio = new Audio(objectUrl);
+        audio.preservesPitch = true;
+        (audio as HTMLAudioElement & { webkitPreservesPitch?: boolean }).webkitPreservesPitch = true;
+        audio.playbackRate = isSlow ? 0.8 : 1.1;
+        this.currentAudio = audio;
+
+        const cleanup = () => {
+          if (this.currentObjectUrl === objectUrl) {
+            URL.revokeObjectURL(objectUrl);
+            this.currentObjectUrl = null;
+          } else {
+            URL.revokeObjectURL(objectUrl);
+          }
+          if (this.currentAudio === audio) {
+            this.currentAudio = null;
+          }
+        };
+
+        audio.onended = () => {
+          cleanup();
+          if (onEnd) onEnd();
+        };
+
+        audio.onerror = (e) => {
+          console.error('Audio playback error:', e);
+          cleanup();
+          if (onEnd) onEnd();
+        };
+
+        audio.play().catch((err) => {
+          console.error('Audio play failed:', err);
+          cleanup();
+          if (onEnd) onEnd();
+        });
+      })
+      .catch((err) => {
+        console.error('Audio fetch failed:', err);
+        if (seq === this.speakSeq && onEnd) onEnd();
+      });
+  }
+}
+
+export const TTS_AUDIO_CACHE_NAME = 'sekmes-audio-aiste-v1';
+const MAX_MEMORY_TTS_BLOBS = 100;
+const ttsMemoryCache = new Map<string, Blob>();
+const ttsInFlightRequests = new Map<string, Promise<Blob>>();
+
+export interface TtsCacheOptions {
+  voice?: string;
+  speed?: string | number;
+  signal?: AbortSignal;
+}
+
+export function buildTtsCacheUrl(
+  text: string,
+  options?: Pick<TtsCacheOptions, 'voice' | 'speed'>
+): string {
+  const cleanText = text.trim();
+  let url = `/api/tts?text=${encodeURIComponent(cleanText)}&v=6`;
+  const voice = options?.voice?.trim();
+  if (voice && voice !== 'default' && voice !== 'female') {
+    url += `&voice=${encodeURIComponent(voice)}`;
+  }
+  const speed = options?.speed;
+  if (
+    speed !== undefined &&
+    speed !== null &&
+    speed !== '' &&
+    speed !== 'normal' &&
+    speed !== 1 &&
+    speed !== 1.1
+  ) {
+    url += `&speed=${encodeURIComponent(String(speed))}`;
+  }
+  return url;
+}
+
+function storeMemoryTtsBlob(key: string, blob: Blob): void {
+  if (ttsMemoryCache.size >= MAX_MEMORY_TTS_BLOBS) {
+    const oldestKey = ttsMemoryCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      ttsMemoryCache.delete(oldestKey);
+    }
+  }
+  ttsMemoryCache.set(key, blob);
+}
+
+export async function fetchCachedTtsBlob(
+  text: string,
+  options?: TtsCacheOptions
+): Promise<Blob> {
+  const cacheUrl = buildTtsCacheUrl(text, options);
+
+  // 1. Instant in-memory cache hit
+  const memHit = ttsMemoryCache.get(cacheUrl);
+  if (memHit) return memHit;
+
+  // 2. Persistent Cache API hit (aligned with offlineAudio.ts)
+  if (typeof window !== 'undefined' && 'caches' in window) {
+    try {
+      const cache = await caches.open(TTS_AUDIO_CACHE_NAME);
+      const cachedResp = await cache.match(cacheUrl);
+      if (cachedResp && cachedResp.status === 200) {
+        const contentType = cachedResp.headers.get('content-type') || '';
+        if (contentType.startsWith('audio/')) {
+          const blob = await cachedResp.blob();
+          storeMemoryTtsBlob(cacheUrl, blob);
+          return blob;
+        }
+      }
+    } catch {
+      // Cache API unavailable or blocked; continue to network
+    }
+  }
+
+  // 3. In-flight deduplication for concurrent taps on the same clip
+  const existing = ttsInFlightRequests.get(cacheUrl);
+  if (existing) {
+    return existing;
+  }
+
+  const requestPromise = (async (): Promise<Blob> => {
+    const res = await fetch(cacheUrl, {
+      method: 'GET',
+      signal: options?.signal,
+    });
+
+    if (!res.ok || res.status !== 200) {
+      throw new Error(`TTS request failed with HTTP ${res.status}`);
+    }
+
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.startsWith('audio/')) {
+      throw new Error('TTS returned non-audio content');
+    }
+
+    const responseForCache = res.clone();
+    const blob = await res.blob();
+    storeMemoryTtsBlob(cacheUrl, blob);
+
+    if (typeof window !== 'undefined' && 'caches' in window) {
+      try {
+        const cache = await caches.open(TTS_AUDIO_CACHE_NAME);
+        await cache.put(cacheUrl, responseForCache);
+      } catch {
+        // Ignore quota or Cache API storage errors
+      }
+    }
+
+    return blob;
+  })();
+
+  ttsInFlightRequests.set(cacheUrl, requestPromise);
+  try {
+    return await requestPromise;
+  } finally {
+    ttsInFlightRequests.delete(cacheUrl);
   }
 }
 

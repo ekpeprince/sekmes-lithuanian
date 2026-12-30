@@ -15,7 +15,7 @@ import {
   Lock,
 } from 'lucide-react';
 import { DiacriticQuickBar } from '@/components/DiacriticQuickBar';
-import { sounds } from '@/lib/audio';
+import { sounds, fetchCachedTtsBlob } from '@/lib/audio';
 
 // =========================================================================
 // NŠA WRITING MOCK PROMPTS (50–80 WORDS)
@@ -784,19 +784,9 @@ export const NsaListeningDrill: React.FC<{ onXpEarned?: (xp: number) => void }> 
     const timeoutId = setTimeout(() => controller.abort(), 15_000);
 
     try {
-      const res = await fetch(
-        `/api/tts?text=${encodeURIComponent(q.audioTextLt.trim())}&v=6`,
-        {
-          method: 'GET',
-          signal: controller.signal,
-        }
-      );
-
-      if (!res.ok) {
-        throw new Error(`TTS request failed with HTTP ${res.status}`);
-      }
-
-      const blob = await res.blob();
+      const blob = await fetchCachedTtsBlob(q.audioTextLt.trim(), {
+        signal: controller.signal,
+      });
       const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
       audio.preservesPitch = true;

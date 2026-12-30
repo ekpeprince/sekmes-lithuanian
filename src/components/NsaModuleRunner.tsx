@@ -32,7 +32,7 @@ import { DiacriticQuickBar } from '@/components/DiacriticQuickBar';
 import { AuthModal } from '@/components/AuthModal';
 import { useAuth } from '@/contexts/AuthContext';
 import { useGame } from '@/context/GameContext';
-import { sounds } from '@/lib/audio';
+import { sounds, fetchCachedTtsBlob } from '@/lib/audio';
 import { haptics } from '@/lib/haptics';
 
 interface NsaModuleRunnerProps {
@@ -218,19 +218,9 @@ export const NsaModuleRunner: React.FC<NsaModuleRunnerProps> = ({
     const timeoutId = setTimeout(() => controller.abort(), 15_000);
 
     try {
-      const res = await fetch(
-        `/api/tts?text=${encodeURIComponent(textToSpeak)}&v=6`,
-        {
-          method: 'GET',
-          signal: controller.signal,
-        }
-      );
-
-      if (!res.ok) {
-        throw new Error(`TTS request failed with HTTP ${res.status}`);
-      }
-
-      const blob = await res.blob();
+      const blob = await fetchCachedTtsBlob(textToSpeak, {
+        signal: controller.signal,
+      });
       const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
       audio.preservesPitch = true;
