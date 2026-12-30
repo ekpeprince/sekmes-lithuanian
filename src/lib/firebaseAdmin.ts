@@ -20,9 +20,14 @@ function ensureAdminApp(): App | null {
     } else {
       const serviceAccountRaw = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
       const projectId =
-        process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-      const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
-      const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n');
+        process.env.FIREBASE_PROJECT_ID ||
+        process.env.GOOGLE_CLOUD_PROJECT_ID ||
+        process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+      const clientEmail =
+        process.env.FIREBASE_CLIENT_EMAIL || process.env.GOOGLE_CLOUD_CLIENT_EMAIL;
+      const privateKey = (
+        process.env.FIREBASE_PRIVATE_KEY || process.env.GOOGLE_CLOUD_PRIVATE_KEY
+      )?.replace(/\\n/g, '\n');
 
       if (serviceAccountRaw) {
         const decoded = serviceAccountRaw.trim().startsWith('{')
