@@ -177,6 +177,20 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    await adminDb
+      .collection('system_config')
+      .doc('last_push_cron_stats')
+      .set(
+        {
+          dailySent,
+          weeklySent,
+          tokensPruned,
+          ranAtMs: nowMs,
+        },
+        { merge: true }
+      )
+      .catch(() => {});
+
     return NextResponse.json({
       ok: true,
       dailySent,
