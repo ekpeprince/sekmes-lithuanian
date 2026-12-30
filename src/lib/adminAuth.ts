@@ -66,12 +66,17 @@ export async function requireAdmin(
 
   let decoded;
   try {
-    decoded = await adminAuth.verifyIdToken(idToken, true);
-  } catch {
+    decoded = await adminAuth.verifyIdToken(idToken);
+  } catch (err: unknown) {
+    const code =
+      err && typeof err === 'object' && 'code' in err
+        ? String((err as { code?: unknown }).code || 'unknown')
+        : 'unknown';
+    console.error('[ADMIN_AUTH_VERIFY_ERROR]:', code);
     return {
       ok: false,
       response: NextResponse.json(
-        { error: 'Unauthorized: invalid or expired session.' },
+        { error: `Unauthorized: token verification failed (${code}).` },
         { status: 401, headers: { 'Cache-Control': 'no-store' } }
       ),
     };

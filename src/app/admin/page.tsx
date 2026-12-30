@@ -193,10 +193,10 @@ export default function AdminPage() {
   const [posts, setPosts] = useState<BlogPostRecord[]>([]);
   const [fetchingPosts, setFetchingPosts] = useState(false);
 
-  const getAuthHeaders = useCallback(async (targetUser?: User | null) => {
+  const getAuthHeaders = useCallback(async (targetUser?: User | null, forceRefresh = false) => {
     const active = targetUser || auth?.currentUser;
     if (!active) throw new Error('Not signed in');
-    const token = await active.getIdToken();
+    const token = await active.getIdToken(forceRefresh);
     return {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
@@ -204,17 +204,24 @@ export default function AdminPage() {
   }, []);
 
   const loadFlags = useCallback(
-    async (targetUser?: User | null): Promise<boolean> => {
+    async (targetUser?: User | null): Promise<{ ok: boolean; error?: string }> => {
       try {
-        const headers = await getAuthHeaders(targetUser);
+        const headers = await getAuthHeaders(targetUser, true);
         const res = await fetch('/api/admin/feature-flags', { headers });
-        if (!res.ok) return false;
-        const data = await res.json();
+        const data = await res.json().catch(() => null);
+        if (!res.ok) {
+          return {
+            ok: false,
+            error:
+              (data && typeof data.error === 'string' && data.error) ||
+              `HTTP ${res.status}: Server-side administrator authorization required.`,
+          };
+        }
         if (data?.flags) setFlags(data.flags);
         if (data?.admin?.email) setVerifiedEmail(data.admin.email);
-        return true;
+        return { ok: true };
       } catch {
-        return false;
+        return { ok: false, error: 'Network error while verifying administrator session.' };
       }
     },
     [getAuthHeaders]
@@ -328,8 +335,8 @@ export default function AdminPage() {
         return;
       }
 
-      const isAdmin = await loadFlags(currentUser);
-      if (isAdmin) {
+      const result = await loadFlags(currentUser);
+      if (result.ok) {
         setUser(currentUser);
         setError('');
         void loadUsers('');
@@ -339,7 +346,7 @@ export default function AdminPage() {
         await signOut(currentAuth).catch(() => {});
         setUser(null);
         setVerifiedEmail(null);
-        setError('Access Denied: Server-side administrator authorization required.');
+        setError(result.error || 'Access Denied: Server-side administrator authorization required.');
       }
       setAuthLoading(false);
     });
