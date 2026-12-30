@@ -39,6 +39,8 @@ import {
   BellOff,
   Flame,
   Mail,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { auth, db } from '@/lib/firebase';
 import { getLocalDateString } from '@/lib/storage';
@@ -167,6 +169,7 @@ export default function AdminPage() {
   const [streakRiskOnly, setStreakRiskOnly] = useState(false);
   const [noPushInactiveOnly, setNoPushInactiveOnly] = useState(false);
   const [loadingWinbackDryRun, setLoadingWinbackDryRun] = useState(false);
+  const [winbackReportExpanded, setWinbackReportExpanded] = useState(true);
   const [winbackDryRunResult, setWinbackDryRunResult] = useState<{
     serverDateUtc: string | null;
     scanned: number;
@@ -181,6 +184,14 @@ export default function AdminPage() {
       optOut: number;
       alreadySent: number;
     };
+    sampleCandidates: Array<{
+      uid: string;
+      displayName: string;
+      email: string;
+      lastActiveDate: string;
+      inactiveDays: number;
+      bucket: 'd3' | 'd7';
+    }>;
   } | null>(null);
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [selectedUser, setSelectedUser] = useState<AdminUserDetail | null>(null);
@@ -320,7 +331,18 @@ export default function AdminPage() {
           optOut: Number(data.skipped?.optOut) || 0,
           alreadySent: Number(data.skipped?.alreadySent) || 0,
         },
+        sampleCandidates: Array.isArray(data.sampleCandidates)
+          ? data.sampleCandidates.map((c: Record<string, unknown>) => ({
+              uid: typeof c.uid === 'string' ? c.uid : '',
+              displayName: typeof c.displayName === 'string' ? c.displayName : 'Learner',
+              email: typeof c.email === 'string' ? c.email : '',
+              lastActiveDate: typeof c.lastActiveDate === 'string' ? c.lastActiveDate : '—',
+              inactiveDays: Number(c.inactiveDays) || 0,
+              bucket: c.bucket === 'd7' ? 'd7' : 'd3',
+            }))
+          : [],
       });
+      setWinbackReportExpanded(true);
     } catch {
       setError('Network error while running win-back dry-run preview.');
     } finally {
@@ -842,35 +864,148 @@ export default function AdminPage() {
                 </div>
 
                 {winbackDryRunResult && (
-                  <div className="rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-2 text-xs text-slate-700 flex items-center justify-between gap-2 tabular-nums">
-                    <div className="space-y-0.5">
-                      <div>
+                  <div className="rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-700 overflow-hidden tabular-nums">
+                    {/* Header Strip */}
+                    <div className="px-3 py-2.5 flex items-center justify-between gap-2 bg-white border-b border-slate-200/70">
+                      <button
+                        type="button"
+                        onClick={() => setWinbackReportExpanded((prev) => !prev)}
+                        className="flex-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-left cursor-pointer min-w-0"
+                        aria-expanded={winbackReportExpanded}
+                      >
                         <span className="font-semibold text-slate-900">
-                          Dry Run (0 sent{winbackDryRunResult.serverDateUtc ? ` · server UTC ${winbackDryRunResult.serverDateUtc}` : ''}):{' '}
+                          Win-Back Dry Run Report (0 sent)
                         </span>
-                        <span>
-                          {winbackDryRunResult.eligibleD3} Day-3 · {winbackDryRunResult.eligibleD7} Day-7 eligible
-                          {winbackDryRunResult.scanned > 0 ? ` (of ${winbackDryRunResult.scanned} scanned)` : ''}
+                        <span className="text-[11px] text-slate-500">
+                          {winbackDryRunResult.serverDateUtc ? `UTC ${winbackDryRunResult.serverDateUtc}` : 'UTC'} ·{' '}
+                          {winbackDryRunResult.scanned} scanned
                         </span>
-                      </div>
-                      <div className="text-[11px] text-slate-500">
-                        Skipped: {winbackDryRunResult.skipped.activeOrUnknown} active/&lt;3d/no date ·{' '}
-                        {winbackDryRunResult.skipped.hasPush} has push ·{' '}
-                        {winbackDryRunResult.skipped.noEmail} no email ·{' '}
-                        {winbackDryRunResult.skipped.disabled} blocked ·{' '}
-                        {winbackDryRunResult.skipped.optOut} opted out ·{' '}
-                        {winbackDryRunResult.skipped.alreadySent} already sent
-                        {!winbackDryRunResult.resendConfigured ? ' · RESEND_API_KEY not set' : ''}
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                          {winbackDryRunResult.eligibleD3} D3 · {winbackDryRunResult.eligibleD7} D7 eligible
+                        </span>
+                        {!winbackDryRunResult.resendConfigured && (
+                          <span className="inline-flex text-[10px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                            RESEND_API_KEY not set
+                          </span>
+                        )}
+                      </button>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setWinbackReportExpanded((prev) => !prev)}
+                          className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                          aria-label={winbackReportExpanded ? 'Collapse dry-run report' : 'Expand dry-run report'}
+                        >
+                          {winbackReportExpanded ? (
+                            <ChevronUp className="w-4 h-4" />
+                          ) : (
+                            <ChevronDown className="w-4 h-4" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setWinbackDryRunResult(null)}
+                          className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                          aria-label="Dismiss dry-run preview"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setWinbackDryRunResult(null)}
-                      className="p-1 rounded-md text-slate-400 hover:text-slate-700 cursor-pointer shrink-0"
-                      aria-label="Dismiss dry-run preview"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
+
+                    {winbackReportExpanded && (
+                      <div className="p-3 space-y-3">
+                        {/* Metrics & Skipped Breakdown */}
+                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2 text-[11px]">
+                          <div className="rounded-lg bg-white border border-slate-200/70 px-2.5 py-1.5">
+                            <div className="text-slate-400">Active / &lt;3d</div>
+                            <div className="font-bold text-slate-800">{winbackDryRunResult.skipped.activeOrUnknown}</div>
+                          </div>
+                          <div className="rounded-lg bg-white border border-slate-200/70 px-2.5 py-1.5">
+                            <div className="text-slate-400">Has Push</div>
+                            <div className="font-bold text-slate-800">{winbackDryRunResult.skipped.hasPush}</div>
+                          </div>
+                          <div className="rounded-lg bg-white border border-slate-200/70 px-2.5 py-1.5">
+                            <div className="text-slate-400">No Email</div>
+                            <div className="font-bold text-slate-800">{winbackDryRunResult.skipped.noEmail}</div>
+                          </div>
+                          <div className="rounded-lg bg-white border border-slate-200/70 px-2.5 py-1.5">
+                            <div className="text-slate-400">Blocked</div>
+                            <div className="font-bold text-slate-800">{winbackDryRunResult.skipped.disabled}</div>
+                          </div>
+                          <div className="rounded-lg bg-white border border-slate-200/70 px-2.5 py-1.5">
+                            <div className="text-slate-400">Opted Out</div>
+                            <div className="font-bold text-slate-800">{winbackDryRunResult.skipped.optOut}</div>
+                          </div>
+                          <div className="rounded-lg bg-white border border-slate-200/70 px-2.5 py-1.5">
+                            <div className="text-slate-400">Already Sent</div>
+                            <div className="font-bold text-slate-800">{winbackDryRunResult.skipped.alreadySent}</div>
+                          </div>
+                        </div>
+
+                        {/* Sample Candidates Table */}
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="font-semibold text-slate-700">
+                              Sample Eligible Candidates ({winbackDryRunResult.sampleCandidates.length} shown of{' '}
+                              {winbackDryRunResult.eligibleD3 + winbackDryRunResult.eligibleD7})
+                            </span>
+                          </div>
+                          {winbackDryRunResult.sampleCandidates.length === 0 ? (
+                            <div className="rounded-lg bg-white border border-slate-200/70 px-3 py-3 text-center text-[11px] text-slate-400">
+                              No eligible candidates for Day-3 or Day-7 win-back right now.
+                            </div>
+                          ) : (
+                            <div className="max-h-56 overflow-y-auto overflow-x-auto rounded-lg border border-slate-200/80 bg-white">
+                              <table className="w-full text-left text-[11px]">
+                                <thead className="sticky top-0 bg-slate-50 border-b border-slate-100 text-[10px] uppercase tracking-wider text-slate-500">
+                                  <tr>
+                                    <th className="px-2.5 py-2 font-semibold">Name</th>
+                                    <th className="px-2.5 py-2 font-semibold">Email</th>
+                                    <th className="px-2.5 py-2 font-semibold">Last Active</th>
+                                    <th className="px-2.5 py-2 font-semibold">Inactive</th>
+                                    <th className="px-2.5 py-2 font-semibold">Bucket</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                  {winbackDryRunResult.sampleCandidates.map((c) => (
+                                    <tr
+                                      key={c.uid}
+                                      onClick={() => void loadUserDetail(c.uid)}
+                                      className="hover:bg-slate-50 cursor-pointer transition-colors"
+                                    >
+                                      <td className="px-2.5 py-1.5 font-medium text-slate-900 whitespace-nowrap">
+                                        {c.displayName}
+                                      </td>
+                                      <td className="px-2.5 py-1.5 text-slate-600 whitespace-nowrap">
+                                        {c.email}
+                                      </td>
+                                      <td className="px-2.5 py-1.5 text-slate-600 whitespace-nowrap">
+                                        {c.lastActiveDate}
+                                      </td>
+                                      <td className="px-2.5 py-1.5 text-slate-700 font-medium whitespace-nowrap">
+                                        {c.inactiveDays}d
+                                      </td>
+                                      <td className="px-2.5 py-1.5 whitespace-nowrap">
+                                        <span
+                                          className={`inline-flex px-1.5 py-0.5 rounded-full text-[10px] font-semibold border ${
+                                            c.bucket === 'd7'
+                                              ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                              : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                          }`}
+                                        >
+                                          {c.bucket.toUpperCase()}
+                                        </span>
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

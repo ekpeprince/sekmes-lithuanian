@@ -87,7 +87,7 @@ export async function GET(request: NextRequest) {
 
   try {
     // 1. User stats (Firestore profiles + Firebase Auth signups in last 24h)
-    const [usersSnap, eventsSnap, pushCronDoc] = await Promise.all([
+    const [usersSnap, eventsSnap, pushCronDoc, winbackCronDoc] = await Promise.all([
       adminDb.collection('users').get(),
       adminDb
         .collection('user_events')
@@ -97,6 +97,11 @@ export async function GET(request: NextRequest) {
       adminDb
         .collection('system_config')
         .doc('last_push_cron_stats')
+        .get()
+        .catch(() => null),
+      adminDb
+        .collection('system_config')
+        .doc('last_winback_cron_stats')
         .get()
         .catch(() => null),
     ]);
@@ -192,6 +197,41 @@ export async function GET(request: NextRequest) {
           : null,
     };
 
+    // 5. Win-Back email cron stats (latest run)
+    const hasWinbackRun = Boolean(winbackCronDoc && winbackCronDoc.exists);
+    const winbackData = hasWinbackRun && winbackCronDoc ? winbackCronDoc.data() || {} : {};
+    const winbackCronStats = {
+      hasRun: hasWinbackRun,
+      serverDateUtc:
+        typeof winbackData.serverDateUtc === 'string'
+          ? winbackData.serverDateUtc
+          : typeof winbackData.ranAtMs === 'number'
+          ? new Date(winbackData.ranAtMs).toISOString().slice(0, 10)
+          : null,
+      scanned: Number(winbackData.scanned) || 0,
+      eligibleD3: Number(winbackData.eligibleD3) || 0,
+      eligibleD7: Number(winbackData.eligibleD7) || 0,
+      sent:
+        typeof winbackData.sent === 'number'
+          ? winbackData.sent
+          : (Number(winbackData.sentD3) || 0) + (Number(winbackData.sentD7) || 0),
+      sentD3: Number(winbackData.sentD3) || 0,
+      sentD7: Number(winbackData.sentD7) || 0,
+      failedCount: Number(winbackData.failedCount) || 0,
+      skipped: {
+        activeOrUnknown: Number(winbackData.skippedActiveOrUnknown) || 0,
+        hasPush: Number(winbackData.skippedHasPush) || 0,
+        noEmail: Number(winbackData.skippedNoEmail) || 0,
+        disabled: Number(winbackData.skippedDisabled) || 0,
+        optOut: Number(winbackData.skippedOptOut) || 0,
+        alreadySent: Number(winbackData.skippedAlreadySent) || 0,
+      },
+      ranAtIso:
+        typeof winbackData.ranAtMs === 'number'
+          ? new Date(winbackData.ranAtMs).toISOString()
+          : null,
+    };
+
     const metrics = {
       dateUtc: todayUtc,
       totalUsers,
@@ -205,6 +245,7 @@ export async function GET(request: NextRequest) {
       ttsNetworkHits,
       ttsCacheRatePct,
       pushCronStats,
+      winbackCronStats,
     };
 
     // Delivery A: Email via Resend REST API (if RESEND_API_KEY is configured)
@@ -230,6 +271,26 @@ export async function GET(request: NextRequest) {
         topWeakTopics.length > 0
           ? topWeakTopics.map((t) => `  - ${t.topic}: ${t.count}`).join('\n')
           : '  - None recorded in the last 24h';
+
+      const winbackHtml = winbackCronStats.hasRun
+        ? `
+          <ul>
+            <li><strong>Server Date (UTC):</strong> ${escapeHtml(winbackCronStats.serverDateUtc || '—')} (${winbackCronStats.scanned} scanned)</li>
+            <li><strong>Eligible:</strong> ${winbackCronStats.eligibleD3} Day-3 | ${winbackCronStats.eligibleD7} Day-7</li>
+            <li><strong>Sent:</strong> ${winbackCronStats.sent} (${winbackCronStats.sentD3} D3, ${winbackCronStats.sentD7} D7) | <strong>Failed:</strong> ${winbackCronStats.failedCount}</li>
+            <li><strong>Skipped:</strong> ${winbackCronStats.skipped.activeOrUnknown} active/&lt;3d/no date, ${winbackCronStats.skipped.hasPush} has push, ${winbackCronStats.skipped.noEmail} no email, ${winbackCronStats.skipped.disabled} blocked, ${winbackCronStats.skipped.optOut} opted out, ${winbackCronStats.skipped.alreadySent} already sent</li>
+          </ul>
+        `
+        : '<p style="color: #64748b; margin: 6px 0;">No win-back cron run recorded yet.</p>';
+
+      const winbackText = winbackCronStats.hasRun
+        ? [
+            `- Server Date (UTC): ${winbackCronStats.serverDateUtc || '—'} (${winbackCronStats.scanned} scanned)`,
+            `- Eligible: ${winbackCronStats.eligibleD3} Day-3 | ${winbackCronStats.eligibleD7} Day-7`,
+            `- Sent: ${winbackCronStats.sent} (${winbackCronStats.sentD3} D3, ${winbackCronStats.sentD7} D7) | Failed: ${winbackCronStats.failedCount}`,
+            `- Skipped: ${winbackCronStats.skipped.activeOrUnknown} active/<3d/no date, ${winbackCronStats.skipped.hasPush} has push, ${winbackCronStats.skipped.noEmail} no email, ${winbackCronStats.skipped.disabled} blocked, ${winbackCronStats.skipped.optOut} opted out, ${winbackCronStats.skipped.alreadySent} already sent`,
+          ].join('\n')
+        : '- No win-back cron run recorded yet.';
 
       const html = `
         <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; color: #0f172a; line-height: 1.5;">
@@ -265,6 +326,9 @@ export async function GET(request: NextRequest) {
             <li><strong>Invalid Tokens Pruned:</strong> ${pushCronStats.tokensPruned}</li>
           </ul>
 
+          <h3 style="border-bottom: 1px solid #e2e8f0; padding-bottom: 6px;">5. Win-Back Emails (Day-3 / Day-7)</h3>
+          ${winbackHtml}
+
           <p style="margin-top: 20px;">
             <a href="https://www.labasapp.com/admin" style="display: inline-block; background: #059669; color: #ffffff; text-decoration: none; padding: 10px 16px; border-radius: 6px; font-weight: 600;">Open Admin Console</a>
           </p>
@@ -293,6 +357,9 @@ export async function GET(request: NextRequest) {
         `- Daily Sent: ${pushCronStats.dailySent}`,
         `- Weekly Sent: ${pushCronStats.weeklySent}`,
         `- Tokens Pruned: ${pushCronStats.tokensPruned}`,
+        '',
+        '5. Win-Back Emails (Day-3 / Day-7)',
+        winbackText,
         '',
         'Admin Console: https://www.labasapp.com/admin',
       ].join('\n');

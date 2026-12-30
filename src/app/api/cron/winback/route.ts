@@ -402,13 +402,19 @@ export async function GET(request: NextRequest) {
         .doc('last_winback_cron_stats')
         .set(
           {
+            serverDateUtc: now.toISOString().slice(0, 10),
+            scanned: authUsers.length,
             eligibleD3,
             eligibleD7,
+            sent: sentD3 + sentD7,
             sentD3,
             sentD7,
             failedCount,
+            skippedNoEmail,
+            skippedDisabled,
             skippedOptOut,
             skippedHasPush,
+            skippedActiveOrUnknown,
             skippedAlreadySent,
             ranAtMs: nowMs,
           },
