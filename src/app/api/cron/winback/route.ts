@@ -421,6 +421,8 @@ export async function GET(request: NextRequest) {
       {
         ok: true,
         dryRun,
+        serverDateUtc: now.toISOString().slice(0, 10),
+        scanned: authUsers.length,
         resendConfigured: Boolean(resendApiKey),
         eligibleD3,
         eligibleD7,

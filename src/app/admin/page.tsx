@@ -168,11 +168,19 @@ export default function AdminPage() {
   const [noPushInactiveOnly, setNoPushInactiveOnly] = useState(false);
   const [loadingWinbackDryRun, setLoadingWinbackDryRun] = useState(false);
   const [winbackDryRunResult, setWinbackDryRunResult] = useState<{
+    serverDateUtc: string | null;
+    scanned: number;
     eligibleD3: number;
     eligibleD7: number;
     resendConfigured: boolean;
-    skippedOptOut: number;
-    skippedAlreadySent: number;
+    skipped: {
+      activeOrUnknown: number;
+      hasPush: number;
+      noEmail: number;
+      disabled: number;
+      optOut: number;
+      alreadySent: number;
+    };
   } | null>(null);
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [selectedUser, setSelectedUser] = useState<AdminUserDetail | null>(null);
@@ -299,11 +307,19 @@ export default function AdminPage() {
         return;
       }
       setWinbackDryRunResult({
+        serverDateUtc: typeof data.serverDateUtc === 'string' ? data.serverDateUtc : null,
+        scanned: Number(data.scanned) || 0,
         eligibleD3: Number(data.eligibleD3) || 0,
         eligibleD7: Number(data.eligibleD7) || 0,
         resendConfigured: Boolean(data.resendConfigured),
-        skippedOptOut: Number(data.skipped?.optOut) || 0,
-        skippedAlreadySent: Number(data.skipped?.alreadySent) || 0,
+        skipped: {
+          activeOrUnknown: Number(data.skipped?.activeOrUnknown) || 0,
+          hasPush: Number(data.skipped?.hasPush) || 0,
+          noEmail: Number(data.skipped?.noEmail) || 0,
+          disabled: Number(data.skipped?.disabled) || 0,
+          optOut: Number(data.skipped?.optOut) || 0,
+          alreadySent: Number(data.skipped?.alreadySent) || 0,
+        },
       });
     } catch {
       setError('Network error while running win-back dry-run preview.');
@@ -715,22 +731,26 @@ export default function AdminPage() {
         {/* TAB 1: USERS & READ-ONLY PROGRESS */}
         {activeTab === 'users' && (() => {
           const todayStr = getLocalDateString();
+          const refDateUtcStr =
+            winbackDryRunResult?.serverDateUtc || new Date().toISOString().slice(0, 10);
           const parseYmdUtc = (ymd: string | null): number | null => {
             if (!ymd) return null;
             const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd.trim());
             if (!m) return null;
             return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
           };
-          const todayUtcMs = parseYmdUtc(todayStr) ?? Date.now();
+          const refUtcMs = parseYmdUtc(refDateUtcStr) ?? Date.now();
           const getInactiveDays = (lastActiveDate: string | null): number | null => {
             const ms = parseYmdUtc(lastActiveDate);
             if (ms === null) return null;
-            return Math.floor((todayUtcMs - ms) / (24 * 60 * 60 * 1000));
+            return Math.floor((refUtcMs - ms) / (24 * 60 * 60 * 1000));
           };
 
           const isStreakAtRisk = (u: AdminUserRow) =>
             u.streak > 0 && u.lastActiveDate !== todayStr;
           const isNoPushInactive = (u: AdminUserRow) => {
+            if (u.disabled) return false;
+            if (!u.email || !u.email.includes('@')) return false;
             if ((u.fcmTokenCount || 0) > 0) return false;
             const days = getInactiveDays(u.lastActiveDate);
             return days !== null && days >= 3;
@@ -823,15 +843,25 @@ export default function AdminPage() {
 
                 {winbackDryRunResult && (
                   <div className="rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-2 text-xs text-slate-700 flex items-center justify-between gap-2 tabular-nums">
-                    <div>
-                      <span className="font-semibold text-slate-900">Dry Run (0 emails sent): </span>
-                      <span>
-                        {winbackDryRunResult.eligibleD3} Day-3 · {winbackDryRunResult.eligibleD7} Day-7 eligible
-                      </span>
-                      <span className="text-slate-400">
-                        {' '}· {winbackDryRunResult.skippedOptOut} opted out · {winbackDryRunResult.skippedAlreadySent} already sent
+                    <div className="space-y-0.5">
+                      <div>
+                        <span className="font-semibold text-slate-900">
+                          Dry Run (0 sent{winbackDryRunResult.serverDateUtc ? ` · server UTC ${winbackDryRunResult.serverDateUtc}` : ''}):{' '}
+                        </span>
+                        <span>
+                          {winbackDryRunResult.eligibleD3} Day-3 · {winbackDryRunResult.eligibleD7} Day-7 eligible
+                          {winbackDryRunResult.scanned > 0 ? ` (of ${winbackDryRunResult.scanned} scanned)` : ''}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        Skipped: {winbackDryRunResult.skipped.activeOrUnknown} active/&lt;3d/no date ·{' '}
+                        {winbackDryRunResult.skipped.hasPush} has push ·{' '}
+                        {winbackDryRunResult.skipped.noEmail} no email ·{' '}
+                        {winbackDryRunResult.skipped.disabled} blocked ·{' '}
+                        {winbackDryRunResult.skipped.optOut} opted out ·{' '}
+                        {winbackDryRunResult.skipped.alreadySent} already sent
                         {!winbackDryRunResult.resendConfigured ? ' · RESEND_API_KEY not set' : ''}
-                      </span>
+                      </div>
                     </div>
                     <button
                       type="button"
