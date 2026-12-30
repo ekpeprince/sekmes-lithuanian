@@ -38,6 +38,7 @@ import {
   Bell,
   BellOff,
   Flame,
+  Mail,
 } from 'lucide-react';
 import { auth, db } from '@/lib/firebase';
 import { getLocalDateString } from '@/lib/storage';
@@ -164,6 +165,15 @@ export default function AdminPage() {
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [userSearch, setUserSearch] = useState('');
   const [streakRiskOnly, setStreakRiskOnly] = useState(false);
+  const [noPushInactiveOnly, setNoPushInactiveOnly] = useState(false);
+  const [loadingWinbackDryRun, setLoadingWinbackDryRun] = useState(false);
+  const [winbackDryRunResult, setWinbackDryRunResult] = useState<{
+    eligibleD3: number;
+    eligibleD7: number;
+    resendConfigured: boolean;
+    skippedOptOut: number;
+    skippedAlreadySent: number;
+  } | null>(null);
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [selectedUser, setSelectedUser] = useState<AdminUserDetail | null>(null);
   const [loadingUserDetail, setLoadingUserDetail] = useState(false);
@@ -276,6 +286,31 @@ export default function AdminPage() {
     },
     [getAuthHeaders]
   );
+
+  const runWinbackDryRun = useCallback(async () => {
+    setLoadingWinbackDryRun(true);
+    setError('');
+    try {
+      const headers = await getAuthHeaders();
+      const res = await fetch('/api/cron/winback?dryRun=1', { headers });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) {
+        setError(data?.error || 'Failed to run win-back dry-run preview.');
+        return;
+      }
+      setWinbackDryRunResult({
+        eligibleD3: Number(data.eligibleD3) || 0,
+        eligibleD7: Number(data.eligibleD7) || 0,
+        resendConfigured: Boolean(data.resendConfigured),
+        skippedOptOut: Number(data.skipped?.optOut) || 0,
+        skippedAlreadySent: Number(data.skipped?.alreadySent) || 0,
+      });
+    } catch {
+      setError('Network error while running win-back dry-run preview.');
+    } finally {
+      setLoadingWinbackDryRun(false);
+    }
+  }, [getAuthHeaders]);
 
   const loadTelemetry = useCallback(
     async (filter = eventFilter) => {
@@ -680,47 +715,80 @@ export default function AdminPage() {
         {/* TAB 1: USERS & READ-ONLY PROGRESS */}
         {activeTab === 'users' && (() => {
           const todayStr = getLocalDateString();
+          const parseYmdUtc = (ymd: string | null): number | null => {
+            if (!ymd) return null;
+            const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd.trim());
+            if (!m) return null;
+            return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+          };
+          const todayUtcMs = parseYmdUtc(todayStr) ?? Date.now();
+          const getInactiveDays = (lastActiveDate: string | null): number | null => {
+            const ms = parseYmdUtc(lastActiveDate);
+            if (ms === null) return null;
+            return Math.floor((todayUtcMs - ms) / (24 * 60 * 60 * 1000));
+          };
+
           const isStreakAtRisk = (u: AdminUserRow) =>
             u.streak > 0 && u.lastActiveDate !== todayStr;
+          const isNoPushInactive = (u: AdminUserRow) => {
+            if ((u.fcmTokenCount || 0) > 0) return false;
+            const days = getInactiveDays(u.lastActiveDate);
+            return days !== null && days >= 3;
+          };
+
           const streakRiskCount = users.filter(isStreakAtRisk).length;
-          const displayedUsers = streakRiskOnly
-            ? users.filter(isStreakAtRisk)
-            : users;
+          const noPushInactiveCount = users.filter(isNoPushInactive).length;
+          const displayedUsers = users.filter((u) => {
+            if (streakRiskOnly && !isStreakAtRisk(u)) return false;
+            if (noPushInactiveOnly && !isNoPushInactive(u)) return false;
+            return true;
+          });
 
           return (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <section className="lg:col-span-2 bg-white border border-slate-200/80 rounded-2xl overflow-hidden">
-              <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row gap-2">
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void loadUsers(userSearch);
-                  }}
-                  className="flex-1 flex gap-2"
-                >
-                  <div className="relative flex-1">
-                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      value={userSearch}
-                      onChange={(e) => setUserSearch(e.target.value)}
-                      placeholder="Search by email, UID, or name..."
-                      className="w-full h-11 pl-9 pr-3 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-[#059669]"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    className="min-h-[44px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+              <div className="p-4 border-b border-slate-100 space-y-2.5">
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void loadUsers(userSearch);
+                    }}
+                    className="flex-1 flex gap-2"
                   >
-                    Search
+                    <div className="relative flex-1">
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={userSearch}
+                        onChange={(e) => setUserSearch(e.target.value)}
+                        placeholder="Search by email, UID, or name..."
+                        className="w-full h-11 pl-9 pr-3 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-[#059669]"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      className="min-h-[44px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+                    >
+                      Search
+                    </button>
+                  </form>
+                  <button
+                    type="button"
+                    onClick={() => void loadUsers(userSearch)}
+                    className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${loadingUsers ? 'animate-spin' : ''}`} />
+                    <span>Refresh</span>
                   </button>
-                </form>
-                <div className="flex items-center gap-2">
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setStreakRiskOnly((prev) => !prev)}
                     aria-pressed={streakRiskOnly}
-                    className={`min-h-[44px] px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer tabular-nums ${
+                    className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer tabular-nums ${
                       streakRiskOnly
                         ? 'bg-amber-50 border-amber-300 text-amber-900'
                         : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
@@ -731,13 +799,50 @@ export default function AdminPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => void loadUsers(userSearch)}
-                    className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    onClick={() => setNoPushInactiveOnly((prev) => !prev)}
+                    aria-pressed={noPushInactiveOnly}
+                    className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer tabular-nums ${
+                      noPushInactiveOnly
+                        ? 'bg-slate-900 border-slate-900 text-white'
+                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
                   >
-                    <RefreshCw className={`w-3.5 h-3.5 ${loadingUsers ? 'animate-spin' : ''}`} />
-                    <span>Refresh</span>
+                    <BellOff className={`w-3.5 h-3.5 ${noPushInactiveOnly ? 'text-slate-200' : 'text-slate-400'}`} />
+                    <span>No Push + Inactive 3d+ ({noPushInactiveCount})</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={loadingWinbackDryRun}
+                    onClick={() => void runWinbackDryRun()}
+                    className="min-h-[38px] px-3 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-50 text-emerald-800 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <Mail className="w-3.5 h-3.5 text-[#059669]" />
+                    <span>{loadingWinbackDryRun ? 'Running Dry Run...' : 'Win-Back Dry Run'}</span>
                   </button>
                 </div>
+
+                {winbackDryRunResult && (
+                  <div className="rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-2 text-xs text-slate-700 flex items-center justify-between gap-2 tabular-nums">
+                    <div>
+                      <span className="font-semibold text-slate-900">Dry Run (0 emails sent): </span>
+                      <span>
+                        {winbackDryRunResult.eligibleD3} Day-3 · {winbackDryRunResult.eligibleD7} Day-7 eligible
+                      </span>
+                      <span className="text-slate-400">
+                        {' '}· {winbackDryRunResult.skippedOptOut} opted out · {winbackDryRunResult.skippedAlreadySent} already sent
+                        {!winbackDryRunResult.resendConfigured ? ' · RESEND_API_KEY not set' : ''}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setWinbackDryRunResult(null)}
+                      className="p-1 rounded-md text-slate-400 hover:text-slate-700 cursor-pointer shrink-0"
+                      aria-label="Dismiss dry-run preview"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div className="overflow-x-auto">
@@ -819,7 +924,9 @@ export default function AdminPage() {
                     {!loadingUsers && displayedUsers.length === 0 && (
                       <tr>
                         <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
-                          {streakRiskOnly ? 'No users currently at streak risk.' : 'No users found.'}
+                          {streakRiskOnly || noPushInactiveOnly
+                            ? 'No users match the active retention filters.'
+                            : 'No users found.'}
                         </td>
                       </tr>
                     )}
