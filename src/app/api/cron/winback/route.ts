@@ -57,7 +57,7 @@ function buildWinbackEmail(params: {
 }): { subject: string; html: string; text: string } {
   const firstName = params.displayName.trim().split(/\s+/)[0] || 'there';
   const safeName = escapeHtml(firstName);
-  const learnUrl = `${APP_BASE_URL}/learn`;
+  const learnUrl = `${APP_BASE_URL}/`;
   const tutorUrl = `${APP_BASE_URL}/tutor`;
 
   const isDay7 = params.bucket === 'd7';

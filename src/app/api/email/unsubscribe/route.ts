@@ -55,7 +55,7 @@ function renderHtml(title: string, message: string, status: number): NextRespons
     <p style="font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #059669; margin: 0 0 8px;">LabasApp</p>
     <h1 style="font-size: 20px; font-weight: 700; margin: 0 0 10px;">${title}</h1>
     <p style="font-size: 14px; color: #475569; line-height: 1.6; margin: 0 0 20px;">${message}</p>
-    <a href="https://www.labasapp.com/learn" style="display: inline-block; background: #059669; color: #ffffff; text-decoration: none; padding: 10px 16px; border-radius: 8px; font-size: 13px; font-weight: 600;">Return to LabasApp</a>
+    <a href="https://www.labasapp.com/" style="display: inline-block; background: #059669; color: #ffffff; text-decoration: none; padding: 10px 16px; border-radius: 8px; font-size: 13px; font-weight: 600;">Return to LabasApp</a>
   </div>
 </body>
 </html>`;
